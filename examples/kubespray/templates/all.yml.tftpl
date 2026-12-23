@@ -6,3 +6,11 @@ loadbalancer_apiserver:
   address: ${api_address}
   port: 6443
 %{ endif ~}
+%{ if kube_image_repo != null ~}
+kube_image_repo: ${kube_image_repo}
+%{ endif ~}
+%{ if external_cloud_provider ~}
+cloud_provider: external
+external_cloud_provider: manual
+csi_snapshot_controller_enabled: true
+%{ endif ~}

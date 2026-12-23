@@ -43,6 +43,23 @@ Servers trust the SSH key for `root`.
 The `zz-manageit.yml` files sort after the sample's, so their settings win.
 Copying the sample `group_vars` adds files beside them and overwrites none.
 
+The installation takes about 15 minutes for three nodes. To run it nearer to
+them, copy `kubespray` and the inventory to the bastion, take the bastion out of
+the inventory and run the playbook there.
+
+## Images from registry.k8s.io
+
+`registry.k8s.io` answers servers in Iran with 403, and the installation then
+stops while it downloads images. Name a registry that carries the same images:
+
+    terraform apply ... -var kube_image_repo=REGISTRY
+
+Use your own mirror if you can: what it serves runs as the control plane of your
+cluster. `k8s.m.daocloud.io`, a public mirror run by others, worked when this
+was written. The other registries and downloads Kubespray uses were reachable.
+
+Images you install later from `registry.k8s.io` need the same change.
+
 ## Notes
 
 - A load balancer, a router gateway and public addresses are billed.
@@ -53,5 +70,9 @@ Copying the sample `group_vars` adds files beside them and overwrites none.
 - `strict_spread` fails to create a node when no other physical host is free.
 - Adding workers: raise `worker_count`, apply, then run Kubespray's `scale.yml`.
   Before lowering it, run `remove-node.yml` for the nodes that will go.
-- This example creates no cloud controller or storage driver, so Kubernetes
-  services of type `LoadBalancer` and dynamic volumes are not available.
+- `admin_cidr` is the address your SSH connections come from. Behind a VPN it can
+  differ from the one a "what is my IP" page shows.
+- This example installs no cloud controller or storage driver, so Kubernetes
+  services of type `LoadBalancer` and dynamic volumes are not available. With
+  `external_cloud_provider = true` the cluster is prepared for them; install
+  them right after Kubespray, as CoreDNS waits for the controller.

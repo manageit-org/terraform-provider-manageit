@@ -275,7 +275,9 @@ resource "local_file" "inventory" {
 resource "local_file" "group_vars_all" {
   filename = "${path.module}/inventory/${var.cluster_name}/group_vars/all/zz-manageit.yml"
   content = templatefile("${path.module}/templates/all.yml.tftpl", {
-    api_address = local.load_balanced ? manageit_load_balancer.api[0].vip_address : null
+    api_address             = local.load_balanced ? manageit_load_balancer.api[0].vip_address : null
+    kube_image_repo         = var.kube_image_repo
+    external_cloud_provider = var.external_cloud_provider
   })
 }
 

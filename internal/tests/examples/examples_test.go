@@ -236,6 +236,9 @@ func TestKubespray(t *testing.T) {
 				"admin_cidr":          `"203.0.113.7/32"`,
 				"public_key_file":     `"` + keyFile(t) + `"`,
 				"control_plane_count": count,
+				// "three" also takes the mirror and is prepared for the drivers.
+				"kube_image_repo":         map[string]string{"1": "null", "3": `"mirror.example.com"`}[count],
+				"external_cloud_provider": map[string]string{"1": "false", "3": "true"}[count],
 			}, "main.tf", "variables.tf"))
 
 			matches := func(output, pattern string) {
@@ -247,6 +250,7 @@ func TestKubespray(t *testing.T) {
 			matches("group_vars_cluster", `(?s)calico_vxlan_mode: 'Always'.*calico_mtu: 1400\n`)
 			if count == "3" {
 				matches("group_vars_all", `loadbalancer_apiserver:\n  address: 10\.10\.0\.100\n  port: 6443`)
+				matches("group_vars_all", `\nkube_image_repo: mirror\.example\.com\ncloud_provider: external\nexternal_cloud_provider: manual\ncsi_snapshot_controller_enabled: true\n`)
 				matches("group_vars_cluster", `supplementary_addresses_in_ssl_keys:\n  - 10\.10\.0\.100\n`)
 			}
 			reorder(f)

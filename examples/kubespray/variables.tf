@@ -78,3 +78,15 @@ variable "public_api" {
   type        = bool
   default     = false
 }
+
+variable "kube_image_repo" {
+  description = "Registry to take the Kubernetes images from instead of registry.k8s.io, which refuses servers in Iran."
+  type        = string
+  default     = null
+}
+
+variable "external_cloud_provider" {
+  description = "Prepare the cluster for the ManageIT cloud controller and storage driver. Nodes accept few pods until the controller is installed."
+  type        = bool
+  default     = false
+}
