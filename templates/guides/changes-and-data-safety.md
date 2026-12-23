@@ -84,6 +84,12 @@ in the examples, has one interface and no such question.
 Networks and subnets in use cannot be deleted. Where a change replaces one, add
 `lifecycle { create_before_destroy = true }` to it.
 
+## Interrupted applies
+
+After Ctrl-C or a timeout the provider waits, up to 60 seconds, for the answer
+to an order already sent, saves what was made and orders nothing more. A second
+Ctrl-C kills the provider without that: check the dashboard afterwards.
+
 ## Deleted outside Terraform
 
 A resource deleted in the dashboard is noticed and planned again. If the whole

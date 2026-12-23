@@ -132,11 +132,7 @@ func (p *manageitProvider) Configure(ctx context.Context, req provider.Configure
 	baseURL = strings.TrimRight(baseURL, "/")
 	userAgent := "terraform-provider-manageit/" + p.version
 
-	client, err := manageit.NewClient(token,
-		manageit.WithBaseURL(baseURL),
-		manageit.WithUserAgent(userAgent),
-		manageit.WithPollInterval(p.options.PollInterval),
-	)
+	client, err := newClient(token, baseURL, userAgent, p.options.PollInterval, requestTimeout)
 	if err != nil {
 		resp.Diagnostics.AddError("Invalid provider configuration", err.Error())
 		return

@@ -39,7 +39,7 @@ func TestSchemas(t *testing.T) {
 func fakeData(t *testing.T) (*providerData, *fakeapi.Fake) {
 	t.Helper()
 	f := fakeapi.New(t)
-	client, err := manageit.NewClient(fakeapi.Token, manageit.WithBaseURL(f.URL), manageit.WithPollInterval(time.Millisecond))
+	client, err := newClient(fakeapi.Token, f.URL, "test", time.Millisecond, requestTimeout)
 	if err != nil {
 		t.Fatal(err)
 	}
