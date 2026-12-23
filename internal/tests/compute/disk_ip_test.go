@@ -85,6 +85,29 @@ resource "manageit_volume_attachment" "a" {
 	)
 }
 
+// The disk was taken but the answer was lost: the attachment must end up in the
+// state, or every later apply would conflict with it.
+func TestVolumeAttachmentWithALostAnswer(t *testing.T) {
+	f := fakeapi.New(t)
+	setup := acctest.Config(f, base, server("web", 10, 1, oneFirewall), volume("data", 10, ""))
+	config := setup + `
+resource "manageit_volume_attachment" "a" {
+  volume = manageit_volume.a.id
+  server = manageit_server.a.id
+}
+`
+	acctest.Run(t,
+		resource.TestStep{Config: setup},
+		resource.TestStep{
+			PreConfig: func() { f.Drop("POST", "/attach") },
+			Config:    config,
+			Check:     resource.TestCheckResourceAttrPair("manageit_volume_attachment.a", "server", "manageit_server.a", "id"),
+		},
+		resource.TestStep{Config: config, PlanOnly: true},
+		resource.TestStep{Config: setup},
+	)
+}
+
 func TestFloatingIPLifecycle(t *testing.T) {
 	config := `resource "manageit_floating_ip" "a" { description = "web" }`
 	acctest.Lifecycle{

@@ -298,6 +298,14 @@ func (r *volumeAttachmentResource) Create(ctx context.Context, req resource.Crea
 
 	err := r.d.retryBusy(ctx, func() error {
 		_, err := r.d.client.Volumes.Attach(ctx, project, volume, server)
+		if err == nil {
+			return nil
+		}
+		// The answer can be lost after the disk was taken, and asking again is
+		// then a conflict. What counts is where the disk is.
+		if v, readErr := r.d.client.Volumes.Get(ctx, project, volume); readErr == nil && attachedTo(v, server) {
+			return nil
+		}
 		return err
 	})
 	if err != nil {
