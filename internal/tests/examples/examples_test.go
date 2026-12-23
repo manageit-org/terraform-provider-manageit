@@ -253,6 +253,11 @@ func TestKubespray(t *testing.T) {
 				matches("group_vars_all", `\nkube_image_repo: mirror\.example\.com\ncloud_provider: external\nexternal_cloud_provider: manual\ncsi_snapshot_controller_enabled: true\n`)
 				matches("group_vars_cluster", `supplementary_addresses_in_ssl_keys:\n  - 10\.10\.0\.100\n`)
 			}
+			// Load balancers reach the services only through these.
+			plan := w.run("state", "list")
+			if got, want := strings.Count(plan, "manageit_firewall_rule.node_ports["), map[string]int{"1": 0, "3": 2}[count]; got != want {
+				t.Errorf("%d rules for service ports, want %d", got, want)
+			}
 			reorder(f)
 			w.run("plan", "-detailed-exitcode", "-no-color")
 			w.destroy()
