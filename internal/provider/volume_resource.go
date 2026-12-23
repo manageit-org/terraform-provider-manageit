@@ -292,6 +292,15 @@ func (r *volumeAttachmentResource) Create(ctx context.Context, req resource.Crea
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	// The turn lasts until the disk is attached. Waiting for it does not count
+	// towards the timeout.
+	select {
+	case r.d.attaching <- struct{}{}:
+		defer func() { <-r.d.attaching }()
+	case <-ctx.Done():
+		addError(&resp.Diagnostics, "Attaching the disk failed", ctx.Err())
+		return
+	}
 	ctx, cancel := context.WithTimeout(ctx, volumeTimeout)
 	defer cancel()
 	volume, server := plan.Volume.ValueString(), plan.Server.ValueString()

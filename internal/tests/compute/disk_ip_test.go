@@ -108,6 +108,40 @@ resource "manageit_volume_attachment" "a" {
 	)
 }
 
+// Terraform works on ten resources at once, but the platform attaches the disks
+// of a server one by one.
+func TestVolumeAttachmentsTakeTurns(t *testing.T) {
+	f := fakeapi.New(t)
+	most := 0
+	f.Hook = func(string, string) {
+		volumes, n := f.All("volumes"), 0
+		f.Lock()
+		defer f.Unlock()
+		for _, v := range volumes {
+			if v["status"] == "attaching" {
+				n++
+			}
+		}
+		most = max(most, n)
+	}
+	acctest.Run(t, resource.TestStep{Config: acctest.Config(f, base, server("web", 10, 1, oneFirewall)) + `
+resource "manageit_volume" "many" {
+  count = 9
+  name  = "data-${count.index}"
+  size  = 1
+}
+
+resource "manageit_volume_attachment" "many" {
+  count  = 9
+  volume = manageit_volume.many[count.index].id
+  server = manageit_server.a.id
+}
+`})
+	if most == 0 || most > 3 {
+		t.Errorf("%d disks were attaching at once, want 1 to 3", most)
+	}
+}
+
 func TestFloatingIPLifecycle(t *testing.T) {
 	config := `resource "manageit_floating_ip" "a" { description = "web" }`
 	acctest.Lifecycle{

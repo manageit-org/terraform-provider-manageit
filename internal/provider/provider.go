@@ -62,7 +62,14 @@ type providerData struct {
 	// A load balancer takes one change at a time.
 	mu            sync.Mutex
 	loadBalancers map[string]chan struct{}
+
+	// The platform attaches the disks of a server one by one, and a call that
+	// waits too long for its turn there can get lost.
+	attaching chan struct{}
 }
+
+// maxAttaching is how many disks are attached at once.
+const maxAttaching = 3
 
 type providerModel struct {
 	Token   types.String `tfsdk:"token"`
@@ -145,6 +152,7 @@ func (p *manageitProvider) Configure(ctx context.Context, req provider.Configure
 		poll:           p.options.PollInterval,
 		emptyPoll:      p.options.ProjectPollInterval,
 		loadBalancers:  map[string]chan struct{}{},
+		attaching:      make(chan struct{}, maxAttaching),
 	}
 	resp.ResourceData = data
 	resp.DataSourceData = data
