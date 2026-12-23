@@ -32,7 +32,7 @@ func (r *floatingIPResource) Schema(_ context.Context, _ resource.SchemaRequest,
 	description := textAttr(500)
 	description.MarkdownDescription = "Description. It cannot be changed: that would mean releasing the address."
 	resp.Schema = schema.Schema{
-		MarkdownDescription: "A reserved public IPv4 address, billed while allocated. Deleting the server it is on releases it, so detach it with `manageit_floating_ip_association` rather than deleting that server in the dashboard.",
+		MarkdownDescription: "A reserved public IPv4 address, billed while allocated. The provider detaches it before destroying a server it is on; deleting that server in the dashboard releases it.",
 		Attributes: map[string]schema.Attribute{
 			"id":                  idAttr(),
 			"project":             projectAttr(),

@@ -558,6 +558,7 @@ func (r *serverResource) Create(ctx context.Context, req resource.CreateRequest,
 	}
 	switch {
 	case body.PrimaryIPv4 && server.FaultKind == manageit.FaultPublicIPUnavailable:
+		recordOwn(ctx, resp.Private, "", &resp.Diagnostics)
 		resp.Diagnostics.AddError("The server has no public IP",
 			"The server is running, but no public IPv4 address could be given to it, most likely because the project's limit of public addresses is reached. "+
 				"Free an address and apply again, which replaces the server. "+server.FaultMessage)
@@ -570,6 +571,12 @@ func (r *serverResource) Create(ctx context.Context, req resource.CreateRequest,
 	server, err = r.waitForAddresses(ctx, project, server, body)
 	if err != nil {
 		resp.Diagnostics.AddWarning("Addresses are not all known yet", err.Error()+". Refresh later to see them.")
+	}
+	// Left unrecorded when it has not shown yet: the delete then works it out.
+	if !body.PrimaryIPv4 {
+		recordOwn(ctx, resp.Private, "", &resp.Diagnostics)
+	} else if own := mainAddresses(server); len(own) == 1 {
+		recordOwn(ctx, resp.Private, own[0].ID, &resp.Diagnostics)
 	}
 	state.fixed(server)
 	state.computed(server)
@@ -798,7 +805,24 @@ func (r *serverResource) Delete(ctx context.Context, req resource.DeleteRequest,
 	defer cancel()
 
 	project, id := state.Project.ValueString(), state.ID.ValueString()
-	err := r.d.client.RetryOnConflict(ctx, func() error {
+	raw, d := req.Private.GetKey(ctx, ownKey)
+	resp.Diagnostics.Append(d...)
+	var own *ownAddress
+	if len(raw) > 0 && json.Unmarshal(raw, &own) != nil {
+		own = nil
+	}
+	detached, err := r.d.detachAddresses(ctx, project, id, own)
+	if err != nil {
+		resp.Diagnostics.AddError("The server was not deleted",
+			"Deleting it would release the public addresses on it that are not its own, and they could not be detached. Destroy again, or detach them in the dashboard first.\n\n"+explain(err))
+		return
+	}
+	if len(detached) > 0 {
+		resp.Diagnostics.AddWarning("Public addresses were detached, not released",
+			fmt.Sprintf("Detached from server %q before deleting it: %s. They stay in the project and are still billed until you release them. A project that has addresses cannot be deleted.",
+				state.Name.ValueString(), addressList(detached)))
+	}
+	err = r.d.client.RetryOnConflict(ctx, func() error {
 		return r.d.client.Servers.Delete(ctx, project, id)
 	})
 	if err == nil {
