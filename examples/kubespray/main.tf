@@ -134,6 +134,19 @@ resource "manageit_firewall_rule" "api" {
   remote_ip_prefix = each.value
 }
 
+# Service ports, for the load balancers the cloud controller creates. Their
+# connections come from the node subnet too, not from the client.
+resource "manageit_firewall_rule" "node_ports" {
+  for_each = var.external_cloud_provider ? toset(["tcp", "udp"]) : toset([])
+
+  firewall         = manageit_firewall.nodes.id
+  direction        = "ingress"
+  protocol         = each.value
+  port_range_min   = 30000
+  port_range_max   = 32767
+  remote_ip_prefix = var.node_cidr
+}
+
 # Servers.
 
 resource "manageit_placement_group" "control_plane" {

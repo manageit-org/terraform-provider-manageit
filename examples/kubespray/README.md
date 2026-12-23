@@ -74,5 +74,6 @@ Images you install later from `registry.k8s.io` need the same change.
   differ from the one a "what is my IP" page shows.
 - This example installs no cloud controller or storage driver, so Kubernetes
   services of type `LoadBalancer` and dynamic volumes are not available. With
-  `external_cloud_provider = true` the cluster is prepared for them; install
-  them right after Kubespray, as CoreDNS waits for the controller.
+  `external_cloud_provider = true` the cluster is prepared for them, and the
+  node firewall opens the service ports to the node network; install them right
+  after Kubespray, as CoreDNS waits for the controller.
