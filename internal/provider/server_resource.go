@@ -213,6 +213,25 @@ func immutable(plan, state serverModel) []string {
 	return replaced
 }
 
+// unknownImmutable refuses values not known while planning where a change
+// replaces the server: the plan would destroy the disk for what may turn out to
+// be the same value. A new project or placement group is unknown when it is
+// really new, so those plan the replacement, with its warning.
+func unknownImmutable(plan, state serverModel, diags *diag.Diagnostics) {
+	check := func(name string, plan, state attr.Value) {
+		if !state.IsNull() && plan.IsUnknown() {
+			diags.AddAttributeError(path.Root(name), "The "+name+" is not known yet",
+				"Changing the "+name+" of a server destroys its disk, so it must be known when planning. "+
+					"Apply what it depends on first, for example with -target, give the value directly, or ignore changes of "+name+".")
+		}
+	}
+	check("region", plan.Region, state.Region)
+	check("volume_type", plan.VolumeType, state.VolumeType)
+	check("cycle", plan.Cycle, state.Cycle)
+	check("primary_ipv4", plan.PrimaryIPv4, state.PrimaryIPv4)
+	check("primary_ipv6", plan.PrimaryIPv6, state.PrimaryIPv6)
+}
+
 func (r *serverResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
 	if req.State.Raw.IsNull() || r.d == nil {
 		return
@@ -225,6 +244,11 @@ func (r *serverResource) ModifyPlan(ctx context.Context, req resource.ModifyPlan
 	}
 	var plan serverModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	unknownImmutable(plan, state, &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
 		return
 	}

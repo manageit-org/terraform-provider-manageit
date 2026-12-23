@@ -14,7 +14,7 @@ the provider adds a warning that says why.
 | `name`, `firewalls`, `networks` | In place. A new interface may need configuring inside the system. |
 | `plan` | Upgrade in place. **The server is stopped, moved and started again.** vCPU, RAM and disk may only stay or grow; anything else is refused at plan time. |
 | `image` | **Replacement**, except a new catalog ID for the same system, or the image the server already runs. On an existing server it must be known at plan time. |
-| `region`, `volume_type`, `cycle`, `primary_ipv4`, `primary_ipv6`, `placement_group`, `project` | **Replacement.** |
+| `region`, `volume_type`, `cycle`, `primary_ipv4`, `primary_ipv6`, `placement_group`, `project` | **Replacement.** On an existing server all but `placement_group` and `project` must be known at plan time. |
 | `keypair`, `startup_script`, `startup_script_wo` | Recorded only: they apply to new servers. |
 
 The dashboard's rebuild reinstalls a server in place; the provider never calls
