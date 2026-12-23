@@ -54,7 +54,7 @@ deleted.
 The provider remembers which address a server was created with. For an imported
 server, an address counts as its own only if it is on the main interface, has no
 description and was made within 30 minutes after the server; every other one is
-kept. So a reserved address without a description, put on the main interface in
+kept, and so are all of them if more than one fits. So a reserved address without a description, put on the main interface in
 those 30 minutes, is released with an imported server. If you import a server's
 own address as `manageit_floating_ip`, detach it before destroying the server.
 

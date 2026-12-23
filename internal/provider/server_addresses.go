@@ -72,8 +72,8 @@ func addressesToDetach(server *manageit.Server, own *ownAddress) []manageit.Floa
 				released[ip.ID] = true
 			}
 		}
-	} else if !server.CreatedAt.IsZero() {
-		for _, ip := range mainAddresses(server) {
+	} else if found := mainAddresses(server); len(found) == 1 && !server.CreatedAt.IsZero() {
+		for _, ip := range found {
 			// Strictly after: what was there in the same second as the server
 			// was brought in with it.
 			if ip.CreatedAt.After(server.CreatedAt) && !ip.CreatedAt.After(server.CreatedAt.Add(provisioningWindow)) {
@@ -107,7 +107,8 @@ func addressList(ips []manageit.FloatingIP) string {
 }
 
 // detachAddresses takes off the server every address that must outlive it, and
-// returns them. An error means the server must not be deleted.
+// returns them. An error means the server must not be deleted; the addresses
+// returned with it are already off.
 func (d *providerData) detachAddresses(ctx context.Context, project, id string, own *ownAddress) ([]manageit.FloatingIP, error) {
 	server, err := d.client.Servers.Get(ctx, project, id)
 	if manageit.IsNotFound(err) {
@@ -121,13 +122,13 @@ func (d *providerData) detachAddresses(ctx context.Context, project, id string, 
 	if len(keep) == 0 {
 		return nil, nil
 	}
-	for _, ip := range keep {
+	for i, ip := range keep {
 		err := d.client.RetryOnConflict(ctx, func() error {
 			_, err := d.client.FloatingIPs.Disassociate(ctx, project, ip.ID)
 			return err
 		})
 		if err := d.deleted(ctx, project, err); err != nil {
-			return nil, fmt.Errorf("detaching %s: %w", addressList([]manageit.FloatingIP{ip}), err)
+			return keep[:i], fmt.Errorf("detaching %s: %w", addressList([]manageit.FloatingIP{ip}), err)
 		}
 	}
 	// Looked at again, so that nothing attached meanwhile or left behind goes.
@@ -136,10 +137,10 @@ func (d *providerData) detachAddresses(ctx context.Context, project, id string, 
 		return keep, nil
 	}
 	if err != nil {
-		return nil, err
+		return keep, err
 	}
 	if left := addressesToDetach(server, own); len(left) > 0 {
-		return nil, fmt.Errorf("still on the server: %s", addressList(left))
+		return keep, fmt.Errorf("still on the server: %s", addressList(left))
 	}
 	return keep, nil
 }
