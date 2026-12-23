@@ -154,7 +154,7 @@ type firewallRuleModel struct {
 	Description    types.String `tfsdk:"description"`
 }
 
-func replaceString(description string, validators ...validator.String) schema.StringAttribute {
+func ruleString(description string, validators ...validator.String) schema.StringAttribute {
 	return schema.StringAttribute{
 		Optional:            true,
 		MarkdownDescription: description,
@@ -193,11 +193,11 @@ func (r *firewallRuleResource) Schema(_ context.Context, _ resource.SchemaReques
 				Validators:          []validator.String{stringvalidator.OneOf("IPv4", "IPv6")},
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
-			"protocol":         replaceString("`tcp`, `udp`, `icmp`, `icmpv6` or `any`. Unset means any.", stringvalidator.OneOf("tcp", "udp", "icmp", "icmpv6", "any")),
+			"protocol":         ruleString("`tcp`, `udp`, `icmp`, `icmpv6` or `any`. Unset means any.", stringvalidator.OneOf("tcp", "udp", "icmp", "icmpv6", "any")),
 			"port_range_min":   portAttr("First port."),
 			"port_range_max":   portAttr("Last port."),
-			"remote_ip_prefix": replaceString("Address range the rule applies to, such as `203.0.113.0/24`."),
-			"remote_group":     replaceString("ID of a firewall of this project: the rule applies to the servers that have it. Excludes `remote_ip_prefix`."),
+			"remote_ip_prefix": ruleString("Address range the rule applies to, such as `203.0.113.0/24`."),
+			"remote_group":     ruleString("ID of a firewall of this project: the rule applies to the servers that have it. Excludes `remote_ip_prefix`."),
 			"description":      description,
 		},
 	}
@@ -224,7 +224,8 @@ func allPorts(m firewallRuleModel) bool {
 }
 
 // ModifyPlan replaces the rule when what it allows changes, not when only the
-// spelling does, as after an import.
+// spelling does, as after an import. A rule is never updated, so every attribute
+// of it needs a modifier or a case here.
 func (r *firewallRuleResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
 	if req.State.Raw.IsNull() || req.Plan.Raw.IsNull() {
 		return
@@ -244,6 +245,9 @@ func (r *firewallRuleResource) ModifyPlan(ctx context.Context, req resource.Modi
 	}
 	if !plan.RemoteIPPrefix.Equal(state.RemoteIPPrefix) && !samePrefix(plan.RemoteIPPrefix.ValueString(), state.RemoteIPPrefix.ValueString()) {
 		resp.RequiresReplace = append(resp.RequiresReplace, path.Root("remote_ip_prefix"))
+	}
+	if !plan.RemoteGroup.Equal(state.RemoteGroup) {
+		resp.RequiresReplace = append(resp.RequiresReplace, path.Root("remote_group"))
 	}
 }
 
@@ -304,9 +308,11 @@ func (m *firewallRuleModel) apply(rule *manageit.SecurityGroupRule) {
 	if m.RemoteIPPrefix.IsNull() || m.RemoteIPPrefix.IsUnknown() || !samePrefix(m.RemoteIPPrefix.ValueString(), rule.RemoteIPPrefix) {
 		m.RemoteIPPrefix = strOrNull(rule.RemoteIPPrefix)
 	}
+	// A rule cannot change, so a source firewall the answer leaves out is still
+	// the one it was made with.
 	if rule.RemoteGroup != nil {
 		m.RemoteGroup = types.StringValue(rule.RemoteGroup.ID)
-	} else {
+	} else if m.RemoteGroup.IsUnknown() {
 		m.RemoteGroup = types.StringNull()
 	}
 	m.Description = optString(rule.Description, m.Description)
@@ -346,12 +352,7 @@ func (r *firewallRuleResource) Create(ctx context.Context, req resource.CreateRe
 		return
 	}
 	plan.Project = types.StringValue(project)
-	// A create answer may leave the source firewall out.
-	remote := plan.RemoteGroup
 	plan.apply(rule)
-	if plan.RemoteGroup.IsNull() {
-		plan.RemoteGroup = remote
-	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
 
