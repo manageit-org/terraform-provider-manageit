@@ -850,7 +850,7 @@ func (r *serverResource) Delete(ctx context.Context, req resource.DeleteRequest,
 			err = fmt.Errorf("%w\n\nAlready detached, still in the project and billed: %s", err, addressList(detached))
 		}
 		resp.Diagnostics.AddError("The server was not deleted",
-			"Deleting it would release the public addresses on it that are not its own, and they could not be detached. Destroy again, or detach them in the dashboard first.\n\n"+explain(err))
+			"Deleting it would release the public addresses on it that are not its own, and they could not be detached. Destroy again, or detach or release them in the dashboard first.\n\n"+explain(err))
 		return
 	}
 	if len(detached) > 0 {

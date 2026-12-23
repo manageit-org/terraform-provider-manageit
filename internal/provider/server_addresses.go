@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -127,25 +128,34 @@ func (d *providerData) detachAddresses(ctx context.Context, project, id string, 
 	if len(keep) == 0 {
 		return nil, nil
 	}
-	for i, ip := range keep {
+	var detached []manageit.FloatingIP
+	gone := map[string]bool{}
+	for _, ip := range keep {
 		err := d.client.RetryOnConflict(ctx, func() error {
 			_, err := d.client.FloatingIPs.Disassociate(ctx, project, ip.ID)
 			return err
 		})
-		if err := d.deleted(ctx, project, err); err != nil {
-			return keep[:i], fmt.Errorf("detaching %s: %w", addressList([]manageit.FloatingIP{ip}), err)
+		switch {
+		case err == nil:
+			detached = append(detached, ip)
+		case d.deleted(ctx, project, err) == nil:
+			// Not there to detach, so it cannot be asked of it again.
+			gone[ip.ID] = true
+		default:
+			return detached, fmt.Errorf("detaching %s: %w", addressList([]manageit.FloatingIP{ip}), err)
 		}
 	}
 	// Looked at again, so that nothing attached meanwhile or left behind goes.
 	server, err = d.client.Servers.Get(ctx, project, id)
 	if manageit.IsNotFound(err) {
-		return keep, nil
+		return detached, nil
 	}
 	if err != nil {
-		return keep, err
+		return detached, err
 	}
-	if left := addressesToDetach(server, own); len(left) > 0 {
-		return keep, fmt.Errorf("still on the server: %s", addressList(left))
+	left := slices.DeleteFunc(addressesToDetach(server, own), func(ip manageit.FloatingIP) bool { return gone[ip.ID] })
+	if len(left) > 0 {
+		return detached, fmt.Errorf("still on the server, detach or release them: %s", addressList(left))
 	}
-	return keep, nil
+	return detached, nil
 }

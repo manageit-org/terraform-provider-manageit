@@ -197,3 +197,28 @@ func TestDestroyedImportedServerKeepsItsAddresses(t *testing.T) {
 		}},
 	)
 }
+
+// An address the platform says is not there to detach does not block the delete.
+func TestServerDeletedWhenAddressIsNotFound(t *testing.T) {
+	f := fakeapi.New(t)
+	config := acctest.Config(f, base, reserved, server("web", 10, 1, oneFirewall))
+	acctest.Run(t,
+		resource.TestStep{Config: config},
+		resource.TestStep{
+			PreConfig: func() {
+				attachOutside(f, "reserved", "10.99.0.77")
+				f.Fail("POST", "/disassociate", 404, "Resource not found.")
+			},
+			Config: acctest.Config(f, base, reserved),
+			Check: func(*terraform.State) error {
+				if len(f.All("servers")) != 0 {
+					return errors.New("the server was not deleted")
+				}
+				return nil
+			},
+			// The fake, unlike the platform, still had the address and released
+			// it with the server.
+			ExpectNonEmptyPlan: true,
+		},
+	)
+}
