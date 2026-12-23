@@ -301,6 +301,28 @@ func (r *serverResource) replacesImage(ctx context.Context, planned types.Int64,
 	return true
 }
 
+// sameSystem reports whether the image with the ID, from the catalog or else as
+// last seen on the server, has the family, version and name of the one the
+// server runs. The catalog then only gave the system a new ID.
+func (r *serverResource) sameSystem(ctx context.Context, id int, recorded bootImage, running *manageit.Image) bool {
+	same := func(family, version, name string) bool {
+		return family != "" && family == running.OSFamily && version == running.Version && name == running.Name
+	}
+	if recorded.ID == id && same(recorded.Family, recorded.Version, recorded.Name) {
+		return true
+	}
+	images, err := r.d.client.Images.List(ctx)
+	if err != nil {
+		return false
+	}
+	for _, image := range images {
+		if image.ID == id {
+			return same(image.OSFamily, image.Version, image.Name)
+		}
+	}
+	return false
+}
+
 // checkUpgrade refuses at plan time what the platform would refuse at apply.
 func (r *serverResource) checkUpgrade(ctx context.Context, state, plan serverModel, diags *diag.Diagnostics) {
 	server, err := r.d.client.Servers.Get(ctx, state.Project.ValueString(), state.ID.ValueString())
@@ -635,7 +657,12 @@ func (r *serverResource) Read(ctx context.Context, req resource.ReadRequest, res
 		resp.State.RemoveResource(ctx)
 		return
 	}
-	if server.Image != nil && !state.Image.IsNull() && state.Image.ValueInt64() != int64(server.Image.ID) {
+	raw, d := req.Private.GetKey(ctx, imageKey)
+	resp.Diagnostics.Append(d...)
+	var recorded bootImage
+	_ = json.Unmarshal(raw, &recorded)
+	if server.Image != nil && !state.Image.IsNull() && state.Image.ValueInt64() != int64(server.Image.ID) &&
+		!r.sameSystem(ctx, int(state.Image.ValueInt64()), recorded, server.Image) {
 		resp.Diagnostics.AddWarning("The server runs another image",
 			fmt.Sprintf("Server %q now runs image %d (%s), changed outside Terraform. Set image = %d to record it; the server is then left as it is.",
 				server.Name, server.Image.ID, server.Image.Name, server.Image.ID))
