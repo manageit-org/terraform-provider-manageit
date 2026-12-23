@@ -13,7 +13,7 @@ the provider adds a warning that says why.
 | --- | --- |
 | `name`, `firewalls`, `networks` | In place. A new interface may need configuring inside the system. |
 | `plan` | Upgrade in place. **The server is stopped, moved and started again.** vCPU, RAM and disk may only stay or grow; anything else is refused at plan time. |
-| `image` | **Replacement**, except a new catalog ID for the same system, or the image the server already runs. |
+| `image` | **Replacement**, except a new catalog ID for the same system, or the image the server already runs. On an existing server it must be known at plan time. |
 | `region`, `volume_type`, `cycle`, `primary_ipv4`, `primary_ipv6`, `placement_group`, `project` | **Replacement.** |
 | `keypair`, `startup_script`, `startup_script_wo` | Recorded only: they apply to new servers. |
 
@@ -24,6 +24,10 @@ the new one to record it.
 
 Because catalog image IDs can change, the examples use
 `lifecycle { ignore_changes = [image] }`.
+
+Select the region by name with the `manageit_region` data source, never by its
+place in `manageit_regions`, and put `region` in `ignore_changes` as well: a
+server in another region is a new server with an empty disk.
 
 ## Disks
 
@@ -39,10 +43,26 @@ destroy. Terraform's `lifecycle { prevent_destroy = true }` works as well.
 
 ## Public addresses
 
-Deleting a server releases **every** public address on it, including reserved
-ones. Terraform removes a `manageit_floating_ip_association` before its server,
-so addresses managed this way are kept. Deleting that server in the dashboard
-releases them.
+The platform releases **every** public address on a server it deletes, and a
+released address cannot be had again. So before the provider destroys or
+replaces a server, it detaches every address that is not the server's own (the
+one `primary_ipv4` gave it), and warns with their names. Detached addresses stay
+in the project, **are still billed**, and keep the project from being deleted
+until they are released. If an address cannot be detached, the server is not
+deleted.
+
+The provider remembers which address a server was created with. For an imported
+server, an address counts as its own only if it is on the main interface, has no
+description and was made within 30 minutes after the server; every other one is
+kept. So a reserved address without a description, put on the main interface in
+those 30 minutes, is released with an imported server. If you import a server's
+own address as `manageit_floating_ip`, detach it before destroying the server.
+
+Deleting a server in the dashboard or through the API releases every address on
+it, including reserved ones.
+
+A teardown that fails on the platform can bring a deleted server back, in error.
+Terraform no longer has it then: delete it in the dashboard, or import it.
 
 A server with `primary_ipv4` has its own address and takes no
 `manageit_floating_ip_association`. To keep an address across servers, create
@@ -63,6 +83,12 @@ in the examples, has one interface and no such question.
 
 Networks and subnets in use cannot be deleted. Where a change replaces one, add
 `lifecycle { create_before_destroy = true }` to it.
+
+## Interrupted applies
+
+After Ctrl-C or a timeout the provider waits, up to 60 seconds, for the answer
+to an order already sent, saves what was made and orders nothing more. A second
+Ctrl-C kills the provider without that: check the dashboard afterwards.
 
 ## Deleted outside Terraform
 

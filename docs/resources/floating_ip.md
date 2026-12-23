@@ -3,12 +3,12 @@
 page_title: "manageit_floating_ip Resource - ManageIT Cloud"
 subcategory: ""
 description: |-
-  A reserved public IPv4 address, billed while allocated. Deleting the server it is on releases it, so detach it with manageit_floating_ip_association rather than deleting that server in the dashboard.
+  A reserved public IPv4 address, billed while allocated. The provider detaches it before destroying a server it is on; deleting that server in the dashboard releases it.
 ---
 
 # manageit_floating_ip (Resource)
 
-A reserved public IPv4 address, billed while allocated. Deleting the server it is on releases it, so detach it with `manageit_floating_ip_association` rather than deleting that server in the dashboard.
+A reserved public IPv4 address, billed while allocated. The provider detaches it before destroying a server it is on; deleting that server in the dashboard releases it.
 
 ## Example Usage
 
