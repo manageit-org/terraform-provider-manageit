@@ -273,10 +273,14 @@ func (r *serverResource) ModifyPlan(ctx context.Context, req resource.ModifyPlan
 
 // replacesImage reports whether moving to the planned image reinstalls the
 // server: not when it is the image the server already runs, nor when it is the
-// catalog's new entry for the same system.
+// catalog's new entry for the same system. An image not known yet is an error:
+// the plan would destroy the disk for what may turn out to be the same image.
 func (r *serverResource) replacesImage(ctx context.Context, planned types.Int64, actual bootImage, diags *diag.Diagnostics) bool {
 	if planned.IsUnknown() {
-		return true
+		diags.AddAttributeError(path.Root("image"), "The image is not known yet",
+			"Changing the image of a server destroys its disk, so the image must be known when planning. "+
+				"Apply what it depends on first, for example with -target, give the image ID directly, or ignore changes of image.")
+		return false
 	}
 	id := int(planned.ValueInt64())
 	if actual.ID == id {
