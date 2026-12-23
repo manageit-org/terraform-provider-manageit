@@ -126,7 +126,9 @@ func (r *projectResource) Delete(ctx context.Context, req resource.DeleteRequest
 	var refused error
 	for {
 		err := r.d.client.Projects.Delete(ctx, state.ID.ValueString())
-		if err == nil || manageit.IsNotFound(err) {
+		// Not found counts as deleted only after the project has answered an
+		// earlier attempt: else the token or the address may be another one.
+		if err == nil || (manageit.IsNotFound(err) && refused != nil) {
 			return
 		}
 		if manageit.IsConflict(err) {
