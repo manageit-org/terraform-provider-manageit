@@ -167,7 +167,7 @@ func (m *loadBalancerModel) apply(lb *manageit.LoadBalancer) {
 	m.Name = types.StringValue(lb.Name)
 	m.Description = optString(lb.Description, m.Description)
 	m.AdminStateUp = types.BoolValue(lb.AdminStateUp)
-	m.VIPAddress = strOrNull(lb.VIPAddress)
+	m.VIPAddress = strOrNull(spelled(lb.VIPAddress))
 	if m.Flavor.IsNull() || m.Flavor.IsUnknown() {
 		m.Flavor = types.Int64Null()
 		if lb.Flavor != nil {

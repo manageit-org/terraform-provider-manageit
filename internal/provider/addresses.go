@@ -43,6 +43,18 @@ func (c canonical) ValidateString(ctx context.Context, req validator.StringReque
 	}
 }
 
+// spelled returns an address or range the platform answered with in the
+// canonical spelling, which is the one the configuration is held to.
+func spelled(value string) string {
+	if prefix, err := netip.ParsePrefix(value); err == nil {
+		return prefix.Masked().String()
+	}
+	if address, err := netip.ParseAddr(value); err == nil {
+		return address.String()
+	}
+	return value
+}
+
 var (
 	canonicalIP   = canonical{}
 	canonicalCIDR = canonical{cidr: true}

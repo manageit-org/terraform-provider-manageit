@@ -34,3 +34,37 @@ resource "manageit_subnet" "a" {
 		refused(cidr+`host_routes = [{ destination = "10.20.0.0/16", next_hop = "2001:DB8::1" }]`, "2001:db8::1"),
 	)
 }
+
+// An answer spelled another way, as after an import, is not a change.
+func TestSubnetAnswerSpelling(t *testing.T) {
+	f := fakeapi.New(t)
+	config := acctest.Config(f, `
+resource "manageit_network" "a" {
+  name = "a"
+}
+
+resource "manageit_subnet" "a" {
+  network          = manageit_network.a.id
+  name             = "a"
+  cidr             = "2001:db8::/64"
+  gateway_ip       = "2001:db8::1"
+  dns_nameservers  = ["2001:db8::53"]
+  allocation_pools = [{ start = "2001:db8::2", end = "2001:db8::9" }]
+  host_routes      = [{ destination = "2001:db8:1::/64", next_hop = "2001:db8::2" }]
+}`)
+	acctest.Run(t,
+		resource.TestStep{Config: config},
+		resource.TestStep{
+			PreConfig: func() {
+				f.Edit("subnets", func(o fakeapi.Object) {
+					o["cidr"], o["gateway_ip"] = "2001:DB8:0::/64", "2001:DB8::1"
+					o["dns_nameservers"] = []any{"2001:DB8::53"}
+					o["allocation_pools"] = []any{fakeapi.Object{"start": "2001:0db8::2", "end": "2001:DB8::9"}}
+					o["host_routes"] = []any{fakeapi.Object{"destination": "2001:DB8:1::/64", "nexthop": "2001:DB8::2"}}
+				})
+			},
+			Config:   config,
+			PlanOnly: true,
+		},
+	)
+}

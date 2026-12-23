@@ -133,19 +133,23 @@ func (r *subnetResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 func (m *subnetModel) apply(ctx context.Context, s *manageit.Subnet, diags *diag.Diagnostics) {
 	m.ID = types.StringValue(s.ID)
 	m.Name = types.StringValue(s.Name)
-	m.CIDR = types.StringValue(s.CIDR)
-	m.GatewayIP = strOrNull(s.GatewayIP)
+	m.CIDR = types.StringValue(spelled(s.CIDR))
+	m.GatewayIP = strOrNull(spelled(s.GatewayIP))
 	m.EnableDHCP = types.BoolValue(s.EnableDHCP)
 	m.Description = optString(s.Description, m.Description)
 	m.CreatedAt = timeValue(s.CreatedAt)
 
-	list, d := types.ListValueFrom(ctx, types.StringType, append([]string{}, s.DNSNameservers...))
+	servers := make([]string, len(s.DNSNameservers))
+	for i, server := range s.DNSNameservers {
+		servers[i] = spelled(server)
+	}
+	list, d := types.ListValueFrom(ctx, types.StringType, servers)
 	diags.Append(d...)
 	m.DNSNameservers = list
 
 	pools := make([]poolRangeModel, len(s.AllocationPools))
 	for i, p := range s.AllocationPools {
-		pools[i] = poolRangeModel{Start: types.StringValue(p.Start), End: types.StringValue(p.End)}
+		pools[i] = poolRangeModel{Start: types.StringValue(spelled(p.Start)), End: types.StringValue(spelled(p.End))}
 	}
 	set, d := types.SetValueFrom(ctx, poolRangeType, pools)
 	diags.Append(d...)
@@ -153,7 +157,7 @@ func (m *subnetModel) apply(ctx context.Context, s *manageit.Subnet, diags *diag
 
 	routes := make([]routeModel, len(s.HostRoutes))
 	for i, route := range s.HostRoutes {
-		routes[i] = routeModel{Destination: types.StringValue(route.Destination), NextHop: types.StringValue(route.NextHop)}
+		routes[i] = routeModel{Destination: types.StringValue(spelled(route.Destination)), NextHop: types.StringValue(spelled(route.NextHop))}
 	}
 	set, d = types.SetValueFrom(ctx, routeType, routes)
 	diags.Append(d...)

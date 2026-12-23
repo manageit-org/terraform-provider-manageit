@@ -439,7 +439,7 @@ func (r *memberResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 func (m *memberModel) apply(v *manageit.Member) {
 	m.ID = types.StringValue(v.ID)
 	m.Name = optString(v.Name, m.Name)
-	m.Address = types.StringValue(v.Address)
+	m.Address = types.StringValue(spelled(v.Address))
 	m.ProtocolPort = types.Int64Value(int64(v.ProtocolPort))
 	m.Weight = types.Int64Value(int64(v.Weight))
 	m.Backup = types.BoolValue(v.Backup)
