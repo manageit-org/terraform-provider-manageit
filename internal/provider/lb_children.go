@@ -24,7 +24,7 @@ func optionalName() schema.StringAttribute {
 		Computed:            true,
 		MarkdownDescription: "Name. Once set it can be changed but not removed.",
 		PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
-		Validators:          []validator.String{stringvalidator.LengthBetween(1, 255), trimmedValidator{}},
+		Validators:          []validator.String{stringvalidator.UTF8LengthBetween(1, 255), trimmedValidator{}},
 	}
 }
 

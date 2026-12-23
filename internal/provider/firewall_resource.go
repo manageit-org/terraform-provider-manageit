@@ -33,7 +33,7 @@ type firewallModel struct {
 
 func (r *firewallResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	name := nameAttr("Name, at least 3 characters. Keep it unique within the project.")
-	name.Validators = append(name.Validators, stringvalidator.LengthAtLeast(3))
+	name.Validators = append(name.Validators, stringvalidator.UTF8LengthAtLeast(3))
 	resp.Schema = schema.Schema{
 		MarkdownDescription: "A firewall (security group). A new one allows all outbound and no inbound traffic; add rules with `manageit_firewall_rule`.",
 		Attributes: map[string]schema.Attribute{

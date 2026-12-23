@@ -147,7 +147,7 @@ func nameAttr(description string) schema.StringAttribute {
 	return schema.StringAttribute{
 		Required:            true,
 		MarkdownDescription: description,
-		Validators:          []validator.String{stringvalidator.LengthBetween(1, 255), trimmedValidator{}},
+		Validators:          []validator.String{stringvalidator.UTF8LengthBetween(1, 255), trimmedValidator{}},
 	}
 }
 
@@ -155,7 +155,7 @@ func textAttr(max int) schema.StringAttribute {
 	return schema.StringAttribute{
 		Optional:            true,
 		MarkdownDescription: "Description.",
-		Validators:          []validator.String{stringvalidator.LengthAtMost(max), trimmedValidator{}},
+		Validators:          []validator.String{stringvalidator.UTF8LengthAtMost(max), trimmedValidator{}},
 	}
 }
 

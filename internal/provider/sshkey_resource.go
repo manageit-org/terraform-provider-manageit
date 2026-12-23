@@ -60,7 +60,7 @@ func (r *sshKeyResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 			"public_key": schema.StringAttribute{
 				Required:            true,
 				MarkdownDescription: "Public key in OpenSSH format. Changing it replaces the key.",
-				Validators:          []validator.String{stringvalidator.LengthBetween(1, 16384)},
+				Validators:          []validator.String{stringvalidator.UTF8LengthBetween(1, 16384)},
 				PlanModifiers:       []planmodifier.String{sameKey{}},
 			},
 			"fingerprint": stableString("Fingerprint."),
