@@ -134,7 +134,11 @@ func (r *projectResource) Delete(ctx context.Context, req resource.DeleteRequest
 		if manageit.IsConflict(err) {
 			refused = err
 		} else if refused == nil || ctx.Err() == nil {
-			addError(&resp.Diagnostics, "Deleting the project failed", err)
+			detail := explain(err)
+			if manageit.IsNotFound(err) {
+				detail += "\n\nCheck the token and base_url. If the project was deleted, remove it from the state with \"terraform state rm\"."
+			}
+			resp.Diagnostics.AddError("Deleting the project failed", detail)
 			return
 		}
 		select {

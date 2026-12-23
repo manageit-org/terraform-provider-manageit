@@ -19,7 +19,7 @@ func TestProjectDeleteNotFound(t *testing.T) {
 		resource.TestStep{
 			PreConfig:   func() { f.Fail("DELETE", "/projects/", 404, "Resource not found.") },
 			Config:      acctest.Config(f),
-			ExpectError: acctest.Error("Deleting the project failed"),
+			ExpectError: acctest.Error("terraform state rm"),
 		},
 		resource.TestStep{Config: acctest.Config(f)},
 	)
