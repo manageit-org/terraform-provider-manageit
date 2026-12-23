@@ -576,6 +576,8 @@ func (r *serverResource) Create(ctx context.Context, req resource.CreateRequest,
 		state.PrimaryIPv6 = types.BoolValue(false)
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
+	// Marks the server as made here, whatever becomes of the build.
+	recordOwn(ctx, resp.Private, ownAddress{Pending: true}, &resp.Diagnostics)
 
 	server, err := r.d.client.WaitForServerActive(ctx, project, created.ID)
 	if err != nil {
@@ -584,7 +586,7 @@ func (r *serverResource) Create(ctx context.Context, req resource.CreateRequest,
 	}
 	switch {
 	case body.PrimaryIPv4 && server.FaultKind == manageit.FaultPublicIPUnavailable:
-		recordOwn(ctx, resp.Private, "", &resp.Diagnostics)
+		recordOwn(ctx, resp.Private, ownAddress{}, &resp.Diagnostics)
 		resp.Diagnostics.AddError("The server has no public IP",
 			"The server is running, but no public IPv4 address could be given to it, most likely because the project's limit of public addresses is reached. "+
 				"Free an address and apply again, which replaces the server. "+server.FaultMessage)
@@ -598,11 +600,11 @@ func (r *serverResource) Create(ctx context.Context, req resource.CreateRequest,
 	if err != nil {
 		resp.Diagnostics.AddWarning("Addresses are not all known yet", err.Error()+". Refresh later to see them.")
 	}
-	// Left unrecorded when it has not shown yet: the delete then works it out.
+	// Left pending when it has not shown yet: the delete then works it out.
 	if !body.PrimaryIPv4 {
-		recordOwn(ctx, resp.Private, "", &resp.Diagnostics)
+		recordOwn(ctx, resp.Private, ownAddress{}, &resp.Diagnostics)
 	} else if own := mainAddresses(server); len(own) == 1 {
-		recordOwn(ctx, resp.Private, own[0].ID, &resp.Diagnostics)
+		recordOwn(ctx, resp.Private, ownAddress{ID: own[0].ID}, &resp.Diagnostics)
 	}
 	state.fixed(server)
 	state.computed(server)
@@ -852,9 +854,12 @@ func (r *serverResource) Delete(ctx context.Context, req resource.DeleteRequest,
 		return
 	}
 	if len(detached) > 0 {
-		resp.Diagnostics.AddWarning("Public addresses were detached, not released",
-			fmt.Sprintf("Detached from server %q before deleting it: %s. They stay in the project and are still billed until you release them. A project that has addresses cannot be deleted.",
-				state.Name.ValueString(), addressList(detached)))
+		message := fmt.Sprintf("Detached from server %q before deleting it: %s. They stay in the project and are still billed until you release them. A project that has addresses cannot be deleted.",
+			state.Name.ValueString(), addressList(detached))
+		if own == nil {
+			message += " The server was not created by this provider, so its own address is kept too."
+		}
+		resp.Diagnostics.AddWarning("Public addresses were detached, not released", message)
 	}
 	err = r.d.client.RetryOnConflict(ctx, func() error {
 		return r.d.client.Servers.Delete(ctx, project, id)

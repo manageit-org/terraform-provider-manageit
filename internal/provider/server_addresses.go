@@ -16,12 +16,16 @@ import (
 // is lost. Only the one the server was given with primary_ipv4 goes with it; any
 // other is detached first and stays in the project.
 
-// ownKey is the private state entry naming that address.
+// ownKey is the private state entry about that address. A server this provider
+// did not create has none.
 const ownKey = "own_address"
 
 // ownAddress is the ID of the server's own address, empty when it has none.
+// Pending marks a server whose create was accepted and whose address was not
+// seen yet.
 type ownAddress struct {
-	ID string `json:"id"`
+	ID      string `json:"id"`
+	Pending bool   `json:"pending,omitempty"`
 }
 
 // provisioningWindow is how long after its creation a server may still be given
@@ -42,16 +46,20 @@ func privateAddresses(server *manageit.Server) (map[string]bool, bool) {
 	return private, all
 }
 
-// mainAddresses returns the addresses that can be the server's own: those made
-// without a description and seen to be on the main interface.
+// mainAddresses returns the addresses that can be the server's own: made while
+// it was being provisioned, without a description, and seen to be on the main
+// interface. It is what both recording and guessing go by.
 func mainAddresses(server *manageit.Server) []manageit.FloatingIP {
 	private, all := privateAddresses(server)
-	if !server.PrimaryIPv4 || !all {
+	if !server.PrimaryIPv4 || !all || server.CreatedAt.IsZero() {
 		return nil
 	}
 	var found []manageit.FloatingIP
 	for _, ip := range server.FloatingIPs {
-		if ip.Description == "" && ip.FixedIPAddress != "" && !private[ip.FixedIPAddress] {
+		// Strictly after: what was there in the same second as the server was
+		// brought in with it.
+		made := ip.CreatedAt.After(server.CreatedAt) && !ip.CreatedAt.After(server.CreatedAt.Add(provisioningWindow))
+		if made && ip.Description == "" && ip.FixedIPAddress != "" && !private[ip.FixedIPAddress] {
 			found = append(found, ip)
 		}
 	}
@@ -59,40 +67,37 @@ func mainAddresses(server *manageit.Server) []manageit.FloatingIP {
 }
 
 // addressesToDetach returns the addresses that must outlive the server. own is
-// what was recorded when the server was created. Without that record, as for an
-// imported server, an address counts as the server's own only when it was made
-// while the server was being provisioned; anything doubtful is kept.
+// what was recorded when the server was created. Without a record, as for an
+// imported server, nothing says which address is its own, so every one is kept.
 func addressesToDetach(server *manageit.Server, own *ownAddress) []manageit.FloatingIP {
-	released := map[string]bool{}
-	if own != nil {
+	released := ""
+	switch {
+	case own == nil:
+	case own.Pending:
+		if found := mainAddresses(server); len(found) == 1 {
+			released = found[0].ID
+		}
+	default:
+		// Moved to a private network, it is no longer the server's own.
 		private, _ := privateAddresses(server)
 		for _, ip := range server.FloatingIPs {
-			// Moved to a private network, it is no longer the server's own.
 			if ip.ID == own.ID && !private[ip.FixedIPAddress] {
-				released[ip.ID] = true
-			}
-		}
-	} else if found := mainAddresses(server); len(found) == 1 && !server.CreatedAt.IsZero() {
-		for _, ip := range found {
-			// Strictly after: what was there in the same second as the server
-			// was brought in with it.
-			if ip.CreatedAt.After(server.CreatedAt) && !ip.CreatedAt.After(server.CreatedAt.Add(provisioningWindow)) {
-				released[ip.ID] = true
+				released = ip.ID
 			}
 		}
 	}
 	var keep []manageit.FloatingIP
 	for _, ip := range server.FloatingIPs {
-		if !released[ip.ID] {
+		if released == "" || ip.ID != released {
 			keep = append(keep, ip)
 		}
 	}
 	return keep
 }
 
-// recordOwn remembers the server's own address; id is empty when it has none.
-func recordOwn(ctx context.Context, private privateState, id string, diags *diag.Diagnostics) {
-	raw, err := json.Marshal(ownAddress{ID: id})
+// recordOwn remembers what is known of the server's own address.
+func recordOwn(ctx context.Context, private privateState, own ownAddress, diags *diag.Diagnostics) {
+	raw, err := json.Marshal(own)
 	if err == nil {
 		diags.Append(private.SetKey(ctx, ownKey, raw)...)
 	}

@@ -2,6 +2,7 @@ package provider
 
 import (
 	"context"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -32,6 +33,9 @@ func create(ctx context.Context, t *testing.T, r resource.Resource, values map[s
 		}
 	}
 	resp := &resource.CreateResponse{State: tfsdk.State{Schema: s, Raw: null}}
+	// The framework's private state, whose type is internal to it.
+	private := reflect.ValueOf(&resp.Private).Elem()
+	private.Set(reflect.New(private.Type().Elem()))
 	r.Create(ctx, resource.CreateRequest{Plan: plan, Config: tfsdk.Config{Schema: s, Raw: plan.Raw}}, resp)
 	return resp
 }
