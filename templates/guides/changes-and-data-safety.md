@@ -95,7 +95,8 @@ Networks and subnets in use cannot be deleted. Where a change replaces one, add
 
 After Ctrl-C or a timeout the provider waits, up to 60 seconds, for the answer
 to an order already sent, saves what was made and orders nothing more. A second
-Ctrl-C kills the provider without that: check the dashboard afterwards.
+Ctrl-C kills the provider without that: check the dashboard afterwards. CI
+runners often kill a job within seconds of cancelling it, which does the same.
 
 ## Deleted outside Terraform
 

@@ -14,7 +14,7 @@ the provider adds a warning that says why.
 | `name`, `firewalls`, `networks` | In place. A new interface may need configuring inside the system. |
 | `plan` | Upgrade in place. **The server is stopped, moved and started again.** vCPU, RAM and disk may only stay or grow; anything else is refused at plan time. |
 | `image` | **Replacement**, except a new catalog ID for the same system, or the image the server already runs. On an existing server it must be known at plan time. |
-| `region`, `volume_type`, `cycle`, `primary_ipv4`, `primary_ipv6`, `placement_group`, `project` | **Replacement.** |
+| `region`, `volume_type`, `cycle`, `primary_ipv4`, `primary_ipv6`, `placement_group`, `project` | **Replacement.** On an existing server all but `placement_group` and `project` must be known at plan time. |
 | `keypair`, `startup_script`, `startup_script_wo` | Recorded only: they apply to new servers. |
 
 The dashboard's rebuild reinstalls a server in place; the provider never calls
@@ -51,12 +51,19 @@ in the project, **are still billed**, and keep the project from being deleted
 until they are released. If an address cannot be detached, the server is not
 deleted.
 
-The provider remembers which address a server was created with. For an imported
-server, an address counts as its own only if it is on the main interface, has no
-description and was made within 30 minutes after the server; every other one is
-kept, and so are all of them if more than one fits. So a reserved address without a description, put on the main interface in
-those 30 minutes, is released with an imported server. If you import a server's
-own address as `manageit_floating_ip`, detach it before destroying the server.
+The provider remembers which address a server was created with. If a create was
+interrupted before the address was seen, it is the one without a description on
+the main interface that was made within 30 minutes after the server; if more than
+one fits, all are kept.
+
+**An imported server keeps every address**, its own included: nothing says which
+one it was created with. Destroying it leaves that address in the project,
+billed. Destroying an imported server together with its project therefore leaves
+an address behind, and the project delete waits until its timeout and fails:
+release the address in the dashboard and destroy again.
+
+If you import a server's own address as `manageit_floating_ip`, detach it before
+destroying the server.
 
 Deleting a server in the dashboard or through the API releases every address on
 it, including reserved ones.
@@ -88,7 +95,8 @@ Networks and subnets in use cannot be deleted. Where a change replaces one, add
 
 After Ctrl-C or a timeout the provider waits, up to 60 seconds, for the answer
 to an order already sent, saves what was made and orders nothing more. A second
-Ctrl-C kills the provider without that: check the dashboard afterwards.
+Ctrl-C kills the provider without that: check the dashboard afterwards. CI
+runners often kill a job within seconds of cancelling it, which does the same.
 
 ## Deleted outside Terraform
 
