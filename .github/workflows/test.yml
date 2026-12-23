@@ -16,25 +16,26 @@ jobs:
       matrix:
         cli: [terraform, tofu]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           path: terraform-provider-manageit
       # go.mod points at ../manageit-cloud-go until the client is published.
       # A private repository needs a token in CLIENT_REPO_TOKEN.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           repository: manageit-org/manageit-cloud-go
+          ref: 30360bcb44a64c656577ca9254463e9987290788
           path: manageit-cloud-go
           token: ${{ secrets.CLIENT_REPO_TOKEN || github.token }}
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
           go-version-file: terraform-provider-manageit/go.mod
           cache-dependency-path: terraform-provider-manageit/go.sum
-      - uses: hashicorp/setup-terraform@v3
+      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3.1.2
         if: matrix.cli == 'terraform'
         with:
           terraform_wrapper: false
-      - uses: opentofu/setup-opentofu@v1
+      - uses: opentofu/setup-opentofu@9d84900f3238fab8cd84ce47d658d25dd008be2f # v1.0.8
         if: matrix.cli == 'tofu'
         with:
           tofu_wrapper: false

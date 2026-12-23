@@ -72,3 +72,8 @@ schemas, `examples` and `templates`.
 Pushing a `v*` tag builds, checksums and signs the archives. The workflow needs
 the secrets `GPG_PRIVATE_KEY`, `GPG_PASSPHRASE` and, while the client is
 private, `CLIENT_REPO_TOKEN`.
+
+The job stops while `go.mod` still has a `replace` line, so a release needs the
+client published first. Third-party actions and the client are pinned to
+commits: to update one, take the commit of the new tag, and move `ref:` in both
+workflows when the provider starts using a newer client.
