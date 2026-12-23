@@ -4,9 +4,9 @@ import (
 	"context"
 	"net/netip"
 
+	"github.com/hashicorp/terraform-plugin-framework-validators/listvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
-	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
@@ -14,6 +14,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/setplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 
 	manageit "github.com/manageit-org/manageit-cloud-go"
@@ -57,6 +58,8 @@ func (r *subnetResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 	name.PlanModifiers = []planmodifier.String{stringplanmodifier.RequiresReplace()}
 	description := textAttr(500)
 	description.PlanModifiers = []planmodifier.String{stringplanmodifier.RequiresReplace()}
+	cidr := parentAttr("Address range, such as `10.10.0.0/24`.")
+	cidr.Validators = []validator.String{canonicalCIDR}
 	resp.Schema = schema.Schema{
 		MarkdownDescription: "An address range of a private network. A subnet cannot be changed, only replaced, and one that servers are on cannot be deleted.",
 		Attributes: map[string]schema.Attribute{
@@ -64,12 +67,13 @@ func (r *subnetResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 			"project":     projectAttr(),
 			"network":     parentAttr("Network ID. Referring to `manageit_subnet.<name>.network` from a server makes the server wait for the subnet."),
 			"name":        name,
-			"cidr":        parentAttr("Address range, such as `10.10.0.0/24`."),
+			"cidr":        cidr,
 			"description": description,
 			"gateway_ip": schema.StringAttribute{
 				Optional:            true,
 				Computed:            true,
 				MarkdownDescription: "Gateway address. Default: the first address. Changing it replaces the subnet.",
+				Validators:          []validator.String{canonicalIP},
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.UseStateForUnknown(),
 					stringplanmodifier.RequiresReplaceIfConfigured(),
@@ -89,6 +93,7 @@ func (r *subnetResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 				Computed:            true,
 				ElementType:         types.StringType,
 				MarkdownDescription: "DNS servers given to the servers. Changing them replaces the subnet.",
+				Validators:          []validator.List{listvalidator.ValueStringsAre(canonicalIP)},
 				PlanModifiers: []planmodifier.List{
 					listplanmodifier.UseStateForUnknown(),
 					listplanmodifier.RequiresReplaceIfConfigured(),
@@ -99,8 +104,8 @@ func (r *subnetResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 				Computed:            true,
 				MarkdownDescription: "Ranges addresses are assigned from. Changing them replaces the subnet.",
 				NestedObject: schema.NestedAttributeObject{Attributes: map[string]schema.Attribute{
-					"start": schema.StringAttribute{Required: true, MarkdownDescription: "First address."},
-					"end":   schema.StringAttribute{Required: true, MarkdownDescription: "Last address."},
+					"start": schema.StringAttribute{Required: true, MarkdownDescription: "First address.", Validators: []validator.String{canonicalIP}},
+					"end":   schema.StringAttribute{Required: true, MarkdownDescription: "Last address.", Validators: []validator.String{canonicalIP}},
 				}},
 				PlanModifiers: []planmodifier.Set{
 					setplanmodifier.UseStateForUnknown(),
@@ -112,8 +117,8 @@ func (r *subnetResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 				Computed:            true,
 				MarkdownDescription: "Routes given to the servers. Changing them replaces the subnet.",
 				NestedObject: schema.NestedAttributeObject{Attributes: map[string]schema.Attribute{
-					"destination": schema.StringAttribute{Required: true, MarkdownDescription: "Destination range."},
-					"next_hop":    schema.StringAttribute{Required: true, MarkdownDescription: "Next hop address."},
+					"destination": schema.StringAttribute{Required: true, MarkdownDescription: "Destination range.", Validators: []validator.String{canonicalCIDR}},
+					"next_hop":    schema.StringAttribute{Required: true, MarkdownDescription: "Next hop address.", Validators: []validator.String{canonicalIP}},
 				}},
 				PlanModifiers: []planmodifier.Set{
 					setplanmodifier.UseStateForUnknown(),
@@ -122,18 +127,6 @@ func (r *subnetResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 			},
 			"created_at": stableString("Creation time."),
 		},
-	}
-}
-
-func (r *subnetResource) ValidateConfig(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
-	var cidr types.String
-	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("cidr"), &cidr)...)
-	if cidr.IsNull() || cidr.IsUnknown() {
-		return
-	}
-	prefix, err := netip.ParsePrefix(cidr.ValueString())
-	if err != nil || prefix != prefix.Masked() {
-		resp.Diagnostics.AddAttributeError(path.Root("cidr"), "Invalid address range", "Use a network address with a prefix length, such as 10.10.0.0/24.")
 	}
 }
 

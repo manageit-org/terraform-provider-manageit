@@ -13,6 +13,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/setplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 
 	manageit "github.com/manageit-org/manageit-cloud-go"
@@ -109,6 +110,8 @@ func (r *loadBalancerResource) Schema(ctx context.Context, _ resource.SchemaRequ
 		a.PlanModifiers = append(a.PlanModifiers, replaceIfSet{})
 		return a
 	}
+	vip := kept("The load balancer's address on its subnet. Chosen by the platform when unset.")
+	vip.Validators = []validator.String{canonicalIP}
 	publicIPv4 := computedBool("Give the load balancer a public IPv4 address. Its firewall rules do not restrict who can reach it. Changing it replaces the load balancer.")
 	publicIPv4.PlanModifiers = append(publicIPv4.PlanModifiers, replaceIfSet{})
 	resp.Schema = schema.Schema{
@@ -123,7 +126,7 @@ func (r *loadBalancerResource) Schema(ctx context.Context, _ resource.SchemaRequ
 				MarkdownDescription: "Subnet the load balancer's address is taken from. Changing it replaces the load balancer.",
 				PlanModifiers:       []planmodifier.String{replaceIfSet{}},
 			},
-			"vip_address": kept("The load balancer's address on its subnet. Chosen by the platform when unset."),
+			"vip_address": vip,
 			"networks": schema.SetAttribute{
 				Optional:            true,
 				Computed:            true,

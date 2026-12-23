@@ -407,6 +407,8 @@ type memberModel struct {
 }
 
 func (r *memberResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
+	address := parentAttr("IP address of the backend.")
+	address.Validators = []validator.String{canonicalIP}
 	resp.Schema = schema.Schema{
 		MarkdownDescription: "One backend of a pool.",
 		Attributes: map[string]schema.Attribute{
@@ -415,7 +417,7 @@ func (r *memberResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 			"load_balancer": parentAttr("Load balancer ID."),
 			"pool":          parentAttr("Pool ID."),
 			"name":          optionalName(),
-			"address":       parentAttr("IP address of the backend."),
+			"address":       address,
 			"protocol_port": requiredReplaceInt("Port of the backend."),
 			"subnet": schema.StringAttribute{
 				Optional:            true,

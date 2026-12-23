@@ -79,4 +79,3 @@ resource "manageit_firewall_rule" "a" {
 		},
 	)
 }
-
