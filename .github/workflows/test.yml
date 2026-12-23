@@ -1,0 +1,48 @@
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        cli: [terraform, tofu]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: terraform-provider-manageit
+      # go.mod points at ../manageit-cloud-go until the client is published.
+      # A private repository needs a token in CLIENT_REPO_TOKEN.
+      - uses: actions/checkout@v4
+        with:
+          repository: manageit-org/manageit-cloud-go
+          path: manageit-cloud-go
+          token: ${{ secrets.CLIENT_REPO_TOKEN || github.token }}
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: terraform-provider-manageit/go.mod
+          cache-dependency-path: terraform-provider-manageit/go.sum
+      - uses: hashicorp/setup-terraform@v3
+        if: matrix.cli == 'terraform'
+        with:
+          terraform_wrapper: false
+      - uses: opentofu/setup-opentofu@v1
+        if: matrix.cli == 'tofu'
+        with:
+          tofu_wrapper: false
+      - name: Check formatting and vet
+        working-directory: terraform-provider-manageit
+        run: |
+          test -z "$(gofmt -l .)"
+          go vet ./...
+      - name: Test
+        working-directory: terraform-provider-manageit
+        run: TF_ACC_TERRAFORM_PATH="$(command -v ${{ matrix.cli }})" go test -race -count=1 ./...

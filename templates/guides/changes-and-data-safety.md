@@ -1,0 +1,77 @@
+---
+page_title: "Changes and data safety"
+---
+
+# Changes and data safety
+
+Read the plan before applying. A replacement destroys a server's boot disk, and
+the provider adds a warning that says why.
+
+## Servers
+
+| Change | What happens |
+| --- | --- |
+| `name`, `firewalls`, `networks` | In place. A new interface may need configuring inside the system. |
+| `plan` | Upgrade in place. **The server is stopped, moved and started again.** vCPU, RAM and disk may only stay or grow; anything else is refused at plan time. |
+| `image` | **Replacement**, except a new catalog ID for the same system, or the image the server already runs. |
+| `region`, `volume_type`, `cycle`, `primary_ipv4`, `primary_ipv6`, `placement_group`, `project` | **Replacement.** |
+| `keypair`, `startup_script`, `startup_script_wo` | Recorded only: they apply to new servers. |
+
+The dashboard's rebuild reinstalls a server in place; the provider never calls
+it, because it would hide a wiped disk behind an in-place change. After a
+rebuild in the dashboard the plan shows nothing to do and warns; set `image` to
+the new one to record it.
+
+Because catalog image IDs can change, the examples use
+`lifecycle { ignore_changes = [image] }`.
+
+## Disks
+
+`size` only grows, in place; grow the filesystem inside the server. A smaller
+size is refused at plan time. Changing `volume_type` replaces the disk and
+destroys its data.
+
+## Protection
+
+`deletion_protection = true` on a server, disk or public IP refuses to destroy
+or replace it. To remove it, first apply `deletion_protection = false`, then
+destroy. Terraform's `lifecycle { prevent_destroy = true }` works as well.
+
+## Public addresses
+
+Deleting a server releases **every** public address on it, including reserved
+ones. Terraform removes a `manageit_floating_ip_association` before its server,
+so addresses managed this way are kept. Deleting that server in the dashboard
+releases them.
+
+A server with `primary_ipv4` has its own address and takes no
+`manageit_floating_ip_association`. To keep an address across servers, create
+them with a private network only.
+
+A server with both `primary_ipv4` and a private network has two interfaces. If
+the private subnet's gateway leads nowhere, check the server's default route
+(`ip route`). A server with the private network only and a reserved address, as
+in the examples, has one interface and no such question.
+
+## Other limits of this version
+
+- Router static routes are not managed.
+- A listener, pool, member or health monitor keeps its `name` when it is removed
+  from the configuration.
+
+## Replacing networks and subnets
+
+Networks and subnets in use cannot be deleted. Where a change replaces one, add
+`lifecycle { create_before_destroy = true }` to it.
+
+## Deleted outside Terraform
+
+A resource deleted in the dashboard is noticed and planned again. If the whole
+project cannot be read, the provider reports an error and keeps the state, so
+that a wrong token or address cannot make it forget your infrastructure.
+
+## Limits
+
+The API allows 120 requests a minute and about one new server every five
+seconds for each account. Large applies take longer; `-parallelism=4` can help.
+An account without credit is refused with a message saying so.
