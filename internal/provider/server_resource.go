@@ -880,7 +880,7 @@ func (r *serverResource) Delete(ctx context.Context, req resource.DeleteRequest,
 	if len(detached) > 0 {
 		message := fmt.Sprintf("Detached from server %q before deleting it: %s. They stay in the project and are still billed until you release them. A project that has addresses cannot be deleted.",
 			state.Name.ValueString(), addressList(detached))
-		if own == nil {
+		if own == nil && state.PrimaryIPv4.ValueBool() {
 			message += " The server was not created by this provider, so its own address is kept too."
 		}
 		resp.Diagnostics.AddWarning("Public addresses were detached, not released", message)
