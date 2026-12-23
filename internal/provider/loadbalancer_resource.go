@@ -315,10 +315,18 @@ func (r *loadBalancerResource) Delete(ctx context.Context, req resource.DeleteRe
 	ctx, cancel := context.WithTimeout(ctx, loadBalancerTimeout)
 	defer cancel()
 	project, id := state.Project.ValueString(), state.ID.ValueString()
-	err := r.d.deleteRetrying(ctx, project, func() error {
-		return r.d.client.LoadBalancers.Delete(ctx, project, id)
-	})
-	if err != nil {
+	// A load balancer refuses while it is changing, for as long as that takes,
+	// so the delete is repeated until the timeout and not a number of times.
+	var err error
+	for {
+		err = r.d.client.RetryOnConflict(ctx, func() error {
+			return r.d.client.LoadBalancers.Delete(ctx, project, id)
+		})
+		if !manageit.IsConflict(err) || manageit.IsOutcomeUnknown(err) || ctx.Err() != nil {
+			break
+		}
+	}
+	if err := r.d.deleted(ctx, project, err); err != nil {
 		addError(&resp.Diagnostics, "Deleting the load balancer failed", err)
 	}
 }
