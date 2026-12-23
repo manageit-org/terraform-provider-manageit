@@ -1,7 +1,8 @@
 # A web server with a private network, a firewall and a public address.
 #
 #   export MANAGEIT_TOKEN=...
-#   terraform apply -var project=PROJECT_ID -var admin_cidr=203.0.113.7/32
+#   terraform apply -var project=PROJECT_ID -var region=REGION_NAME \
+#     -var admin_cidr=203.0.113.7/32
 
 terraform {
   required_providers {
@@ -30,15 +31,18 @@ variable "public_key_file" {
 }
 
 variable "region" {
-  description = "Region ID. Default: the first region."
-  type        = number
-  default     = null
+  description = "Name of the region, such as the dashboard shows it."
+  type        = string
 }
 
-data "manageit_regions" "all" {}
+# Selected by name: a place in the list of regions could come to mean another
+# one, and a server in another region is another server.
+data "manageit_region" "selected" {
+  name = var.region
+}
 
 locals {
-  region = coalesce(var.region, data.manageit_regions.all.regions[0].id)
+  region = data.manageit_region.selected.id
 }
 
 data "manageit_plan" "web" {
@@ -123,8 +127,10 @@ resource "manageit_server" "web" {
 
   depends_on = [manageit_router_subnet.web]
 
+  # Changing the image or the region would destroy the server's disk. Use
+  # -replace when that is what you want.
   lifecycle {
-    ignore_changes = [image]
+    ignore_changes = [image, region]
   }
 }
 

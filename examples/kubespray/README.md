@@ -31,7 +31,7 @@ Servers trust the SSH key for `root`.
 
     export MANAGEIT_TOKEN=...
     terraform init
-    terraform apply -var project=PROJECT_ID -var admin_cidr=YOUR_ADDRESS/32
+    terraform apply -var project=PROJECT_ID -var region=REGION_NAME -var admin_cidr=YOUR_ADDRESS/32
 
     git clone --branch v2.32.0 https://github.com/kubernetes-sigs/kubespray
     cd kubespray

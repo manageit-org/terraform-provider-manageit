@@ -25,6 +25,10 @@ the new one to record it.
 Because catalog image IDs can change, the examples use
 `lifecycle { ignore_changes = [image] }`.
 
+Select the region by name with the `manageit_region` data source, never by its
+place in `manageit_regions`, and put `region` in `ignore_changes` as well: a
+server in another region is a new server with an empty disk.
+
 ## Disks
 
 `size` only grows, in place; grow the filesystem inside the server. A smaller

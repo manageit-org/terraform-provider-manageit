@@ -19,9 +19,8 @@ variable "public_key_file" {
 }
 
 variable "region" {
-  description = "Region ID. Default: the first region."
-  type        = number
-  default     = null
+  description = "Name of the region, such as the dashboard shows it."
+  type        = string
 }
 
 variable "control_plane_count" {

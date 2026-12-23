@@ -164,14 +164,58 @@ func config(f *fakeapi.Fake, body string) string {
 	return fmt.Sprintf("provider \"manageit\" {\n  token    = %q\n  base_url = %q\n  project  = \"prj1\"\n}\n", fakeapi.Token, f.URL) + body
 }
 
+func reorder(f *fakeapi.Fake) {
+	f.Lock()
+	defer f.Unlock()
+	f.ReverseRegions = true
+}
+
+var serverBlock = regexp.MustCompile(`(?ms)^resource "manageit_server" "(\w+)" \{.*?^\}\n`)
+
+// A server whose region or image follows a list would be replaced when the
+// list changes.
+func TestServerExamplesDoNotFollowLists(t *testing.T) {
+	var files []string
+	for _, pattern := range []string{"*/*.tf", "*/*/*.tf"} {
+		matched, err := filepath.Glob(filepath.Join(root, pattern))
+		if err != nil {
+			t.Fatal(err)
+		}
+		files = append(files, matched...)
+	}
+	servers := 0
+	for _, file := range files {
+		body, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(body), "regions[0]") {
+			t.Errorf("%s picks a region by its place in the list", file)
+		}
+		for _, block := range serverBlock.FindAllString(string(body), -1) {
+			servers++
+			if !regexp.MustCompile(`ignore_changes\s*=\s*\[image, region\]`).MatchString(block) {
+				t.Errorf("%s: a server does not ignore changes of image and region", file)
+			}
+		}
+	}
+	if servers < 5 {
+		t.Errorf("only %d servers found", servers)
+	}
+}
+
 func TestWebServer(t *testing.T) {
 	w := newWorkspace(t)
 	f := fakeapi.New(t)
 	w.apply(example(t, f, "web-server", map[string]string{
 		"project":         `"prj1"`,
+		"region":          `"Tehran"`,
 		"admin_cidr":      `"203.0.113.7/32"`,
 		"public_key_file": `"` + keyFile(t) + `"`,
 	}, "main.tf"))
+	// The order of the region list must not decide where the servers are.
+	reorder(f)
+	w.run("plan", "-detailed-exitcode", "-no-color")
 	if got := w.run("output", "-raw", "address"); !strings.HasPrefix(got, "203.0.113.") {
 		t.Errorf("address %q", got)
 	}
@@ -188,6 +232,7 @@ func TestKubespray(t *testing.T) {
 			f := fakeapi.New(t)
 			w.apply(example(t, f, "kubespray", map[string]string{
 				"project":             `"prj1"`,
+				"region":              `"Tehran"`,
 				"admin_cidr":          `"203.0.113.7/32"`,
 				"public_key_file":     `"` + keyFile(t) + `"`,
 				"control_plane_count": count,
@@ -204,6 +249,8 @@ func TestKubespray(t *testing.T) {
 				matches("group_vars_all", `loadbalancer_apiserver:\n  address: 10\.10\.0\.100\n  port: 6443`)
 				matches("group_vars_cluster", `supplementary_addresses_in_ssl_keys:\n  - 10\.10\.0\.100\n`)
 			}
+			reorder(f)
+			w.run("plan", "-detailed-exitcode", "-no-color")
 			w.destroy()
 			if n := len(f.All("servers")) + len(f.All("networks")) + len(f.All("load-balancers")) + len(f.All("floating-ips")); n != 0 {
 				t.Errorf("%d resources left", n)
@@ -242,9 +289,10 @@ resource "manageit_server" "private" {
   networks  = [manageit_subnet.example.network]
 }
 `
+	resources = strings.Replace(resources, "variable \"region\" {\n", "variable \"region\" {\n  default = \"Tehran\"\n", 1)
 	resources = strings.ReplaceAll(resources, `"~/.ssh/id_ed25519.pub"`, `"`+keyFile(t)+`"`)
 	resources = strings.ReplaceAll(resources, "deletion_protection = true", "deletion_protection = false")
-	sources := regexp.MustCompile(`(?ms)^data "manageit_(regions|image)" "(all|ubuntu)" \{.*?\}\n`).ReplaceAllString(collect("data-sources", "data-source.tf"), "")
+	sources := regexp.MustCompile(`(?ms)^data "manageit_image" "ubuntu" \{.*?\}\n`).ReplaceAllString(collect("data-sources", "data-source.tf"), "")
 	sources = strings.ReplaceAll(sources, `"g2-4gb"`, `"cloud-m"`)
 	sources += "\ndata \"manageit_image\" \"other\" {\n  os_family = \"debian\"\n}\n"
 

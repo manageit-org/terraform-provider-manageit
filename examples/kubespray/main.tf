@@ -15,10 +15,14 @@ provider "manageit" {
   project = var.project
 }
 
-data "manageit_regions" "all" {}
+# Selected by name: a place in the list of regions could come to mean another
+# one, and a server in another region is another server.
+data "manageit_region" "selected" {
+  name = var.region
+}
 
 locals {
-  region = coalesce(var.region, data.manageit_regions.all.regions[0].id)
+  region = data.manageit_region.selected.id
 
   control_planes = { for i in range(var.control_plane_count) : "${var.cluster_name}-cp-${i + 1}" => i }
   workers        = { for i in range(var.worker_count) : "${var.cluster_name}-worker-${i + 1}" => i }
@@ -153,7 +157,7 @@ resource "manageit_server" "bastion" {
   depends_on = [manageit_router_subnet.nodes]
 
   lifecycle {
-    ignore_changes = [image]
+    ignore_changes = [image, region]
   }
 }
 
@@ -184,7 +188,7 @@ resource "manageit_server" "control_plane" {
   depends_on = [manageit_router_subnet.nodes]
 
   lifecycle {
-    ignore_changes = [image]
+    ignore_changes = [image, region]
   }
 }
 
@@ -202,7 +206,7 @@ resource "manageit_server" "worker" {
   depends_on = [manageit_router_subnet.nodes]
 
   lifecycle {
-    ignore_changes = [image]
+    ignore_changes = [image, region]
   }
 }
 
