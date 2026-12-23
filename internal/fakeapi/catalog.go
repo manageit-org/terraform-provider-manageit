@@ -43,7 +43,11 @@ func (f *Fake) catalog(parts []string) reply {
 	case parts[0] == "load-balancer-flavors":
 		return data(flavors)
 	case len(parts) == 1:
-		return data(regions)
+		list := slices.Clone(regions)
+		if f.ReverseRegions {
+			slices.Reverse(list)
+		}
+		return data(list)
 	case len(parts) == 3 && parts[2] == "flavors":
 		if id, err := strconv.Atoi(parts[1]); err == nil && byID(regions, id) != nil {
 			return data(plans)

@@ -102,7 +102,7 @@ func (f *Fake) advance(server Object) {
 		if flag(server, "_noPublicIP") {
 			server["fault_kind"], server["fault_message"] = "public_ip_unavailable", "No public IP is free."
 		} else if flag(server, "primary_ipv4") {
-			f.add("floating-ips", str(server, "_project"), Object{"_server": str(server, "id"), "status": "ACTIVE",
+			f.add("floating-ips", str(server, "_project"), Object{"_server": str(server, "id"), "status": "ACTIVE", "created_at": addressedAt,
 				"floating_ip_address": fmt.Sprintf("203.0.113.%d", f.seq%250), "fixed_ip_address": "10.0.0.5"})
 		}
 	case "ACTIVE":

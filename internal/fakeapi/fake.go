@@ -58,8 +58,16 @@ type Fake struct {
 	// was deleted.
 	Teardown int
 
+	// ReverseRegions lists the regions in the other order.
+	ReverseRegions bool
+	// Hook runs for every request before it is handled, outside the lock.
+	Hook func(method, path string)
+
 	busy     int
 	teardown int
+	drops    []*failure
+	// answers holds the successful answer to each Idempotency-Key.
+	answers map[string]reply
 }
 
 type failure struct {
@@ -73,6 +81,7 @@ func New(t testing.TB) *Fake {
 	f := &Fake{
 		projects: map[string]Object{},
 		items:    map[string][]Object{},
+		answers:  map[string]reply{},
 	}
 	f.projects["prj1"] = Object{"id": "prj1", "name": "default", "description": nil, "created_at": now}
 	server := httptest.NewServer(f)
@@ -81,7 +90,11 @@ func New(t testing.TB) *Fake {
 	return f
 }
 
-const now = "2026-01-02T03:04:05Z"
+const (
+	now = "2026-01-02T03:04:05Z"
+	// addressedAt is when a new server gets its public address.
+	addressedAt = "2026-01-02T03:05:00Z"
+)
 
 // Lock holds the fake while a test looks at or changes it.
 func (f *Fake) Lock() { f.mu.Lock() }
@@ -95,6 +108,14 @@ func (f *Fake) Fail(method, contains string, status int, message string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.failures = append(f.failures, &failure{method, contains, status, message})
+}
+
+// Drop carries out the next request with the method and a path containing the
+// text, and then closes the connection without answering.
+func (f *Fake) Drop(method, contains string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.drops = append(f.drops, &failure{method: method, contains: contains})
 }
 
 // ClearFailures drops the failures that were not used.
@@ -143,6 +164,9 @@ func (f *Fake) Delete(collection string) {
 		f.remove(collection, f.items[collection][0])
 	}
 }
+
+// Items returns the resources of a collection to a caller holding the lock.
+func (f *Fake) Items(collection string) []Object { return f.items[collection] }
 
 // Add stores a resource in prj1 and returns its ID.
 func (f *Fake) Add(collection string, o Object) string {
@@ -327,14 +351,42 @@ func (f *Fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	clean(body)
 
 	f.mu.Lock()
+	hook := f.Hook
+	f.mu.Unlock()
+	if hook != nil {
+		hook(r.Method, r.URL.Path)
+	}
+
+	f.mu.Lock()
 	defer f.mu.Unlock()
-	answer := f.handle(r, body)
+	answer := f.once(r, body)
+	for i, drop := range f.drops {
+		if drop.method == r.Method && strings.Contains(r.URL.Path, drop.contains) {
+			f.drops = slices.Delete(f.drops, i, i+1)
+			panic(http.ErrAbortHandler)
+		}
+	}
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(answer.status)
 	if answer.body != nil {
 		_ = json.NewEncoder(w).Encode(answer.body)
 	}
+}
+
+// once replays the answer to a repeated Idempotency-Key instead of creating
+// again.
+func (f *Fake) once(r *http.Request, body Object) reply {
+	key := r.Header.Get("Idempotency-Key")
+	if answer, ok := f.answers[key]; ok && key != "" {
+		f.requests = append(f.requests, r.Method+" "+strings.TrimPrefix(r.URL.Path, "/api/v1"))
+		return answer
+	}
+	answer := f.handle(r, body)
+	if key != "" && answer.status < 300 {
+		f.answers[key] = answer
+	}
+	return answer
 }
 
 func (f *Fake) handle(r *http.Request, body Object) reply {
