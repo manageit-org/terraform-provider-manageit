@@ -1,0 +1,1 @@
+terraform import manageit_volume.example PROJECT_ID/VOLUME_ID

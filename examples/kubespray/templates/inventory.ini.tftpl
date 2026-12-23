@@ -1,0 +1,19 @@
+# Written by Terraform.
+[all:vars]
+ansible_user=root
+
+[bastion]
+bastion ansible_host=${bastion}
+
+[kube_control_plane]
+%{ for name, address in control_planes ~}
+${name} ansible_host=${address} ip=${address} etcd_member_name=${name}
+%{ endfor ~}
+
+[etcd:children]
+kube_control_plane
+
+[kube_node]
+%{ for name, address in workers ~}
+${name} ansible_host=${address} ip=${address}
+%{ endfor ~}

@@ -1,0 +1,1 @@
+terraform import manageit_firewall_rule.example PROJECT_ID/FIREWALL_ID/RULE_ID

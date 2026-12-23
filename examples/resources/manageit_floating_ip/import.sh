@@ -1,0 +1,1 @@
+terraform import manageit_floating_ip.example PROJECT_ID/FLOATING_IP_ID

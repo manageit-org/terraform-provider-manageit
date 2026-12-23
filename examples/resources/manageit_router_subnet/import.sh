@@ -1,0 +1,1 @@
+terraform import manageit_router_subnet.example PROJECT_ID/ROUTER_ID/SUBNET_ID

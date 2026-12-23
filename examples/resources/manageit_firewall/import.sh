@@ -1,0 +1,1 @@
+terraform import manageit_firewall.example PROJECT_ID/FIREWALL_ID

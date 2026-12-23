@@ -1,0 +1,16 @@
+# Written by Terraform.
+kube_network_plugin: calico
+
+# The network carries pod traffic only when it is encapsulated.
+calico_network_backend: vxlan
+calico_vxlan_mode: 'Always'
+calico_ipip_mode: 'Never'
+calico_mtu: ${mtu}
+calico_veth_mtu: ${mtu}
+%{ if length(certificate_addresses) > 0 ~}
+
+supplementary_addresses_in_ssl_keys:
+%{ for address in certificate_addresses ~}
+  - ${address}
+%{ endfor ~}
+%{ endif ~}

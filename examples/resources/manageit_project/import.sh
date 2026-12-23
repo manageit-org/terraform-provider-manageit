@@ -1,0 +1,1 @@
+terraform import manageit_project.example PROJECT_ID

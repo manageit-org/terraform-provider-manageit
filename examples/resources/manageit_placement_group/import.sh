@@ -1,0 +1,1 @@
+terraform import manageit_placement_group.example PROJECT_ID/PLACEMENT_GROUP_ID

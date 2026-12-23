@@ -1,0 +1,1 @@
+terraform import manageit_floating_ip_association.example PROJECT_ID/FLOATING_IP_ID/SERVER_ID

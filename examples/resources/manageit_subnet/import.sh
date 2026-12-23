@@ -1,0 +1,1 @@
+terraform import manageit_subnet.example PROJECT_ID/NETWORK_ID/SUBNET_ID

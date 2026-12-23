@@ -1,0 +1,1 @@
+terraform import manageit_bucket.example PROJECT_ID/BUCKET_ID

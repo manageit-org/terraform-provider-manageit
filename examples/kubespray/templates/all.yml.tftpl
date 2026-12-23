@@ -1,0 +1,8 @@
+# Written by Terraform.
+%{ if api_address != null ~}
+# The API server is reached through the load balancer.
+apiserver_loadbalancer_domain_name: "lb-apiserver.kubernetes.local"
+loadbalancer_apiserver:
+  address: ${api_address}
+  port: 6443
+%{ endif ~}

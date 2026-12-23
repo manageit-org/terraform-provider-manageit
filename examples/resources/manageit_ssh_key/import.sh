@@ -1,0 +1,1 @@
+terraform import manageit_ssh_key.example PROJECT_ID/SSH_KEY_ID

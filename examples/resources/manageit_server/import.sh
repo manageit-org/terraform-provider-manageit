@@ -1,0 +1,1 @@
+terraform import manageit_server.example PROJECT_ID/SERVER_ID

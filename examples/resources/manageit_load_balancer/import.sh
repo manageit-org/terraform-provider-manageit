@@ -1,0 +1,1 @@
+terraform import manageit_load_balancer.example PROJECT_ID/LOAD_BALANCER_ID
