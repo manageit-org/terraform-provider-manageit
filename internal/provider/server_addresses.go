@@ -112,10 +112,29 @@ func addressList(ips []manageit.FloatingIP) string {
 	return strings.Join(names, ", ")
 }
 
+// settle decides what a pending record means, the first time there is anything
+// to decide, and records it: looked at again after some addresses were taken
+// off, the one left would otherwise pass for the server's own.
+func settle(ctx context.Context, server *manageit.Server, own *ownAddress, private privateState, diags *diag.Diagnostics) *ownAddress {
+	if own == nil || !own.Pending {
+		return own
+	}
+	found := mainAddresses(server)
+	if len(found) == 0 {
+		return own
+	}
+	settled := ownAddress{}
+	if len(found) == 1 {
+		settled.ID = found[0].ID
+	}
+	recordOwn(ctx, private, settled, diags)
+	return &settled
+}
+
 // detachAddresses takes off the server every address that must outlive it, and
 // returns them. An error means the server must not be deleted; the addresses
 // returned with it are already off.
-func (d *providerData) detachAddresses(ctx context.Context, project, id string, own *ownAddress) ([]manageit.FloatingIP, error) {
+func (d *providerData) detachAddresses(ctx context.Context, project, id string, own *ownAddress, private privateState, diags *diag.Diagnostics) ([]manageit.FloatingIP, error) {
 	server, err := d.client.Servers.Get(ctx, project, id)
 	if manageit.IsNotFound(err) {
 		// The delete that follows settles whether it is gone.
@@ -124,6 +143,7 @@ func (d *providerData) detachAddresses(ctx context.Context, project, id string, 
 	if err != nil {
 		return nil, err
 	}
+	own = settle(ctx, server, own, private, diags)
 	keep := addressesToDetach(server, own)
 	if len(keep) == 0 {
 		return nil, nil

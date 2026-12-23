@@ -868,7 +868,7 @@ func (r *serverResource) Delete(ctx context.Context, req resource.DeleteRequest,
 	if len(raw) > 0 && json.Unmarshal(raw, &own) != nil {
 		own = nil
 	}
-	detached, err := r.d.detachAddresses(ctx, project, id, own)
+	detached, err := r.d.detachAddresses(ctx, project, id, own, resp.Private, &resp.Diagnostics)
 	if err != nil {
 		if len(detached) > 0 {
 			err = fmt.Errorf("%w\n\nAlready detached, still in the project and billed: %s", err, addressList(detached))
@@ -881,7 +881,7 @@ func (r *serverResource) Delete(ctx context.Context, req resource.DeleteRequest,
 		message := fmt.Sprintf("Detached from server %q before deleting it: %s. They stay in the project and are still billed until you release them. A project that has addresses cannot be deleted.",
 			state.Name.ValueString(), addressList(detached))
 		if own == nil && state.PrimaryIPv4.ValueBool() {
-			message += " The server was not created by this provider, so its own address is kept too."
+			message += " Nothing records which address it was created with, so that one is kept too."
 		}
 		resp.Diagnostics.AddWarning("Public addresses were detached, not released", message)
 	}

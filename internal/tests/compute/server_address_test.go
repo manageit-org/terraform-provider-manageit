@@ -222,3 +222,25 @@ func TestServerDeletedWhenAddressIsNotFound(t *testing.T) {
 		},
 	)
 }
+
+// The mark that a server was created here lasts through a failed create, in
+// Terraform's own state.
+func TestFailedCreateThenDestroyLeavesNothing(t *testing.T) {
+	f := fakeapi.New(t)
+	config := acctest.Config(f, base, server("web", 10, 1, oneFirewall))
+	acctest.Run(t,
+		resource.TestStep{Config: acctest.Config(f, base)},
+		resource.TestStep{
+			// The server is built, with its address, after the create gave up.
+			PreConfig:   func() { f.Fail("GET", "/servers/", 403, "No.") },
+			Config:      config,
+			ExpectError: acctest.Error("The server was not created"),
+		},
+		resource.TestStep{Config: acctest.Config(f, base), Check: func(*terraform.State) error {
+			if len(f.All("servers")) != 0 || len(f.All("floating-ips")) != 0 {
+				return fmt.Errorf("servers %v, addresses %v", f.All("servers"), f.All("floating-ips"))
+			}
+			return nil
+		}},
+	)
+}
