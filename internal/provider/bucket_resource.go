@@ -2,7 +2,9 @@ package provider
 
 import (
 	"context"
+	"fmt"
 	"regexp"
+	"slices"
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
@@ -22,7 +24,6 @@ func newBucketResource() resource.Resource { return &bucketResource{base{name: "
 
 type bucketModel struct {
 	ID         types.String `tfsdk:"id"`
-	Project    types.String `tfsdk:"project"`
 	Name       types.String `tfsdk:"name"`
 	Visibility types.String `tfsdk:"visibility"`
 	CreatedAt  types.String `tfsdk:"created_at"`
@@ -30,10 +31,9 @@ type bucketModel struct {
 
 func (r *bucketResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		MarkdownDescription: "An S3-compatible object storage bucket. Only an empty bucket can be deleted. The S3 endpoint and keys are shown in the dashboard.",
+		MarkdownDescription: "An S3-compatible object storage bucket. Only an empty bucket can be deleted. The S3 endpoint and keys are shown in the dashboard. A bucket belongs to the account, not to a project.",
 		Attributes: map[string]schema.Attribute{
-			"id":      idAttr(),
-			"project": projectAttr(),
+			"id": idAttr(),
 			"name": schema.StringAttribute{
 				Required:            true,
 				MarkdownDescription: "Bucket name: 3 to 63 lower-case letters, digits, dots and hyphens. Changing it replaces the bucket.",
@@ -60,17 +60,32 @@ func (m *bucketModel) apply(b *manageit.Bucket) {
 	m.CreatedAt = timeValue(b.CreatedAt)
 }
 
+// bucketMissing reports whether err says that the bucket no longer exists. A
+// bucket has no project to check, so a 404 counts only while the account's
+// buckets can be listed and it is not among them. That keeps the state when
+// they cannot be listed, but not against a valid token for another API.
+func (d *providerData) bucketMissing(ctx context.Context, id string, err error) (bool, error) {
+	if !manageit.IsNotFound(err) {
+		return false, err
+	}
+	buckets, listErr := d.client.Buckets.List(ctx)
+	if listErr != nil {
+		return false, fmt.Errorf("%w\n\nThe account's buckets cannot be listed either (%v). Check the token and base_url. "+
+			"Nothing was removed from state", err, listErr)
+	}
+	if slices.ContainsFunc(buckets, func(b manageit.Bucket) bool { return b.ID == id }) {
+		return false, err
+	}
+	return true, nil
+}
+
 func (r *bucketResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
 	var plan bucketModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	project := r.project(plan.Project, &resp.Diagnostics)
-	if resp.Diagnostics.HasError() {
-		return
-	}
-	bucket, err := r.d.client.Buckets.Create(ctx, project, manageit.BucketCreateRequest{
+	bucket, err := r.d.client.Buckets.Create(ctx, manageit.BucketCreateRequest{
 		Name:       plan.Name.ValueString(),
 		Visibility: manageit.BucketVisibility(plan.Visibility.ValueString()),
 	})
@@ -78,7 +93,6 @@ func (r *bucketResource) Create(ctx context.Context, req resource.CreateRequest,
 		addError(&resp.Diagnostics, "Creating the bucket failed", err)
 		return
 	}
-	plan.Project = types.StringValue(project)
 	plan.apply(bucket)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
@@ -89,9 +103,14 @@ func (r *bucketResource) Read(ctx context.Context, req resource.ReadRequest, res
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	bucket, err := r.d.client.Buckets.Get(ctx, state.Project.ValueString(), state.ID.ValueString())
+	bucket, err := r.d.client.Buckets.Get(ctx, state.ID.ValueString())
 	if err != nil {
-		r.d.readFailed(ctx, state.Project.ValueString(), "bucket", err, resp)
+		gone, err := r.d.bucketMissing(ctx, state.ID.ValueString(), err)
+		if gone {
+			resp.State.RemoveResource(ctx)
+			return
+		}
+		addError(&resp.Diagnostics, "Reading the bucket failed", err)
 		return
 	}
 	state.apply(bucket)
@@ -104,7 +123,7 @@ func (r *bucketResource) Update(ctx context.Context, req resource.UpdateRequest,
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	_, err := r.d.client.Buckets.Update(ctx, plan.Project.ValueString(), plan.ID.ValueString(),
+	_, err := r.d.client.Buckets.Update(ctx, plan.ID.ValueString(),
 		manageit.BucketUpdateRequest{Visibility: manageit.BucketVisibility(plan.Visibility.ValueString())})
 	if err != nil {
 		addError(&resp.Diagnostics, "Updating the bucket failed", err)
@@ -120,12 +139,15 @@ func (r *bucketResource) Delete(ctx context.Context, req resource.DeleteRequest,
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	err := r.d.client.Buckets.Delete(ctx, state.Project.ValueString(), state.ID.ValueString())
-	if err := r.d.deleted(ctx, state.Project.ValueString(), err); err != nil {
+	err := r.d.client.Buckets.Delete(ctx, state.ID.ValueString())
+	if err == nil {
+		return
+	}
+	if gone, err := r.d.bucketMissing(ctx, state.ID.ValueString(), err); !gone {
 		addError(&resp.Diagnostics, "Deleting the bucket failed", err)
 	}
 }
 
 func (r *bucketResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
-	importParts(ctx, req, resp, "project", "id")
+	importParts(ctx, req, resp, "id")
 }

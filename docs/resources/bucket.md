@@ -3,12 +3,12 @@
 page_title: "manageit_bucket Resource - ManageIT Cloud"
 subcategory: ""
 description: |-
-  An S3-compatible object storage bucket. Only an empty bucket can be deleted. The S3 endpoint and keys are shown in the dashboard.
+  An S3-compatible object storage bucket. Only an empty bucket can be deleted. The S3 endpoint and keys are shown in the dashboard. A bucket belongs to the account, not to a project.
 ---
 
 # manageit_bucket (Resource)
 
-An S3-compatible object storage bucket. Only an empty bucket can be deleted. The S3 endpoint and keys are shown in the dashboard.
+An S3-compatible object storage bucket. Only an empty bucket can be deleted. The S3 endpoint and keys are shown in the dashboard. A bucket belongs to the account, not to a project.
 
 ## Example Usage
 
@@ -28,7 +28,6 @@ resource "manageit_bucket" "example" {
 
 ### Optional
 
-- `project` (String) Project ID. Defaults to the provider's `project`. Changing it replaces the resource.
 - `visibility` (String) `private` (default) or `public`, which lets anyone read the objects.
 
 ### Read-Only
@@ -43,5 +42,5 @@ Import is supported using the following syntax:
 The [`terraform import` command](https://developer.hashicorp.com/terraform/cli/commands/import) can be used, for example:
 
 ```shell
-terraform import manageit_bucket.example PROJECT_ID/BUCKET_ID
+terraform import manageit_bucket.example BUCKET_ID
 ```

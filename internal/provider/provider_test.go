@@ -74,6 +74,39 @@ func TestMissing(t *testing.T) {
 	}
 }
 
+// A bucket counts as gone only while the account's buckets can be listed
+// without it.
+func TestBucketMissing(t *testing.T) {
+	d, f := fakeData(t)
+	ctx := context.Background()
+	_, notFound := d.client.Buckets.Get(ctx, "nope")
+
+	if gone, err := d.bucketMissing(ctx, "nope", notFound); !gone || err != nil {
+		t.Fatalf("gone=%t err=%v", gone, err)
+	}
+	for _, status := range []int{403, 404, 401, 500} {
+		for range 10 {
+			f.Fail("GET", "/object-storage/buckets", status, "Refused.")
+		}
+		gone, err := d.bucketMissing(ctx, "nope", notFound)
+		if gone || err == nil || !strings.Contains(err.Error(), "Nothing was removed from state") {
+			t.Fatalf("status %d: gone=%t err=%v", status, gone, err)
+		}
+		f.ClearFailures()
+	}
+	bucket, err := d.client.Buckets.Create(ctx, manageit.BucketCreateRequest{Name: "backups"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if gone, err := d.bucketMissing(ctx, bucket.ID, notFound); gone || !errors.Is(err, notFound) {
+		t.Fatalf("a listed bucket counted as gone: gone=%t err=%v", gone, err)
+	}
+	other := errors.New("boom")
+	if gone, err := d.bucketMissing(ctx, "nope", other); gone || !errors.Is(err, other) {
+		t.Fatal("another error counted as gone")
+	}
+}
+
 func TestSamePrefix(t *testing.T) {
 	for _, c := range []struct {
 		a, b string

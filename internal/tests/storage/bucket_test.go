@@ -1,6 +1,7 @@
 package storage_test
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
@@ -16,7 +17,7 @@ func TestBucketLifecycle(t *testing.T) {
 		Config:     `resource "manageit_bucket" "a" { name = "backups" }`,
 		Updated:    "resource \"manageit_bucket\" \"a\" {\n name = \"backups\"\n visibility = \"public\"\n}",
 		Update:     plancheck.ResourceActionUpdate,
-		Import:     []string{"project", "id"},
+		Import:     []string{"id"},
 		Create:     "/buckets",
 		Collection: "buckets",
 		Drift:      func(o fakeapi.Object) { o["visibility"] = "private" },
@@ -39,4 +40,41 @@ func TestBucketWithObjectsIsNotDeleted(t *testing.T) {
 	if n := len(f.All("buckets")); n != 0 {
 		t.Fatalf("%d buckets left", n)
 	}
+}
+
+func TestBucketNeedsNoProject(t *testing.T) {
+	f := fakeapi.New(t)
+	config := fmt.Sprintf("provider \"manageit\" {\n token = %q\n base_url = %q\n}\n", fakeapi.Token, f.URL) +
+		`resource "manageit_bucket" "a" { name = "backups" }`
+	acctest.Run(t, resource.TestStep{Config: config})
+}
+
+// A bucket is not in a project, so it does not keep one from being deleted.
+func TestBucketDoesNotBlockProjectDelete(t *testing.T) {
+	f := fakeapi.New(t)
+	bucket := `resource "manageit_bucket" "a" { name = "backups" }`
+	acctest.Run(t,
+		resource.TestStep{Config: acctest.Config(f, `resource "manageit_project" "a" { name = "lab" }`, bucket)},
+		resource.TestStep{Config: acctest.Config(f, bucket)},
+	)
+}
+
+// Another account may be refused a bucket; that is not the bucket being gone.
+func TestRefusedBucketStaysInState(t *testing.T) {
+	f := fakeapi.New(t)
+	config := acctest.Config(f, `resource "manageit_bucket" "a" { name = "backups" }`)
+	acctest.Run(t,
+		resource.TestStep{Config: config},
+		resource.TestStep{
+			PreConfig:   func() { f.Fail("GET", "/object-storage/buckets/", 403, "This action is unauthorized.") },
+			Config:      config,
+			ExpectError: acctest.Error("This action is unauthorized"),
+		},
+		resource.TestStep{
+			PreConfig:   func() { f.Fail("DELETE", "/object-storage/buckets/", 403, "This action is unauthorized.") },
+			Config:      acctest.Config(f),
+			ExpectError: acctest.Error("This action is unauthorized"),
+		},
+		resource.TestStep{Config: acctest.Config(f)},
+	)
 }

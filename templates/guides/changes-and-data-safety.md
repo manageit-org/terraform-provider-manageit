@@ -102,7 +102,14 @@ runners often kill a job within seconds of cancelling it, which does the same.
 
 A resource deleted in the dashboard is noticed and planned again. If the whole
 project cannot be read, the provider reports an error and keeps the state, so
-that a wrong token or address cannot make it forget your infrastructure.
+that a wrong token or address cannot make it forget your infrastructure. It
+does the same for a bucket when the account's buckets cannot be listed.
+
+## Buckets
+
+Buckets belong to the account, not to a project. The provider's `project` does
+not affect them, and deleting a project neither removes them nor is blocked by
+them.
 
 ## Limits
 

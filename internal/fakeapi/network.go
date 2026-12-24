@@ -327,10 +327,11 @@ func (f *Fake) placementGroups(r *http.Request, project string, rest []string, b
 	return data(group)
 }
 
-func (f *Fake) buckets(r *http.Request, project string, rest []string, body Object) reply {
+// Buckets belong to the account, not to a project.
+func (f *Fake) buckets(r *http.Request, rest []string, body Object) reply {
 	if len(rest) == 0 {
 		if r.Method == http.MethodGet {
-			return data(f.filter("buckets", in(project)))
+			return data(f.filter("buckets", in("")))
 		}
 		if bad, ok := only(body, "name", "visibility"); !ok {
 			return bad
@@ -339,9 +340,9 @@ func (f *Fake) buckets(r *http.Request, project string, rest []string, body Obje
 		if visibility == nil {
 			visibility = "private"
 		}
-		return data(f.add("buckets", project, Object{"name": body["name"], "visibility": visibility, "size": 0, "num_objects": 0}))
+		return data(f.add("buckets", "", Object{"name": body["name"], "visibility": visibility, "size": 0, "num_objects": 0}))
 	}
-	bucket := f.get("buckets", project, rest[0])
+	bucket := f.get("buckets", "", rest[0])
 	if bucket == nil {
 		return notFound
 	}

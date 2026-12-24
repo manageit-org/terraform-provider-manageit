@@ -7,7 +7,7 @@ import (
 )
 
 // The collections whose resources keep a project from being deleted.
-var owned = []string{"servers", "volumes", "floating-ips", "networks", "routers", "load-balancers", "buckets"}
+var owned = []string{"servers", "volumes", "floating-ips", "networks", "routers", "load-balancers"}
 
 func (f *Fake) project(r *http.Request, parts []string, body Object) reply {
 	if len(parts) == 0 {
@@ -95,8 +95,6 @@ func (f *Fake) resource(r *http.Request, project, kind string, rest []string, bo
 		return f.floatingIPs(r, project, rest, body)
 	case "load-balancers":
 		return f.loadBalancers(r, project, rest, body)
-	case "buckets":
-		return f.buckets(r, project, rest, body)
 	}
 	return reply{404, Object{"message": "Not found.", "code": "route_not_found"}}
 }

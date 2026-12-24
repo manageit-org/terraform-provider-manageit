@@ -24,7 +24,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           repository: manageit-org/manageit-cloud-go
-          ref: 30360bcb44a64c656577ca9254463e9987290788
+          ref: 28fe9c3a07635980f29ed23c102bb2e8caa2153d
           path: manageit-cloud-go
           token: ${{ secrets.CLIENT_REPO_TOKEN || github.token }}
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0

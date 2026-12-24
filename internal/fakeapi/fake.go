@@ -407,6 +407,10 @@ func (f *Fake) handle(r *http.Request, body Object) reply {
 		return f.catalog(parts)
 	case "projects":
 		return f.project(r, parts[1:], body)
+	case "object-storage":
+		if len(parts) > 1 && parts[1] == "buckets" {
+			return f.buckets(r, parts[2:], body)
+		}
 	}
 	return reply{404, Object{"message": "Not found.", "code": "route_not_found"}}
 }
