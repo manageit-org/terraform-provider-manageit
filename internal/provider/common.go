@@ -289,9 +289,23 @@ func (d *providerData) wait(ctx context.Context, done func() (bool, error)) erro
 // retryBusy repeats fn while it fails with a conflict, a few times only: many
 // conflicts are permanent.
 func (d *providerData) retryBusy(ctx context.Context, fn func() error) error {
+	return d.retryWhile(ctx, 6, manageit.IsConflict, fn)
+}
+
+// retryStorageBusy repeats fn while another change to the storage account runs.
+// The account takes one change at a time and Terraform sends ten at once. Other
+// conflicts, such as a bucket that still has objects, are permanent.
+func (d *providerData) retryStorageBusy(ctx context.Context, fn func() error) error {
+	return d.retryWhile(ctx, 30, func(err error) bool {
+		var apiErr *manageit.APIError
+		return errors.As(err, &apiErr) && apiErr.Code == "storage_account_busy"
+	}, fn)
+}
+
+func (d *providerData) retryWhile(ctx context.Context, attempts int, busy func(error) bool, fn func() error) error {
 	for attempt := 1; ; attempt++ {
 		err := fn()
-		if !manageit.IsConflict(err) || manageit.IsOutcomeUnknown(err) || attempt >= 6 {
+		if !busy(err) || manageit.IsOutcomeUnknown(err) || attempt >= attempts {
 			return err
 		}
 		select {

@@ -115,7 +115,7 @@ func (r *loadBalancerResource) Schema(ctx context.Context, _ resource.SchemaRequ
 	publicIPv4 := computedBool("Give the load balancer a public IPv4 address. Its firewall rules do not restrict who can reach it. Changing it replaces the load balancer.")
 	publicIPv4.PlanModifiers = append(publicIPv4.PlanModifiers, replaceIfSet{})
 	resp.Schema = schema.Schema{
-		MarkdownDescription: "A load balancer. Add `manageit_load_balancer_listener`, `_pool`, `_member` and `_health_monitor` to it.",
+		MarkdownDescription: "A load balancer. Add `manageit_load_balancer_listener`, `_pool`, `_member` and `_health_monitor` to it. New load balancers cannot be ordered yet: the API refuses them for now.",
 		Attributes: map[string]schema.Attribute{
 			"id":          idAttr(),
 			"project":     projectAttr(),

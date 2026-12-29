@@ -3,12 +3,12 @@
 page_title: "manageit_load_balancer Resource - ManageIT Cloud"
 subcategory: ""
 description: |-
-  A load balancer. Add manageit_load_balancer_listener, _pool, _member and _health_monitor to it.
+  A load balancer. Add manageit_load_balancer_listener, _pool, _member and _health_monitor to it. New load balancers cannot be ordered yet: the API refuses them for now.
 ---
 
 # manageit_load_balancer (Resource)
 
-A load balancer. Add `manageit_load_balancer_listener`, `_pool`, `_member` and `_health_monitor` to it.
+A load balancer. Add `manageit_load_balancer_listener`, `_pool`, `_member` and `_health_monitor` to it. New load balancers cannot be ordered yet: the API refuses them for now.
 
 ## Example Usage
 

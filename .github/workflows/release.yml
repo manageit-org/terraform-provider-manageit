@@ -13,18 +13,9 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          path: terraform-provider-manageit
           fetch-depth: 0
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          repository: manageit-org/manageit-cloud-go
-          ref: 28fe9c3a07635980f29ed23c102bb2e8caa2153d
-          path: manageit-cloud-go
-          token: ${{ secrets.CLIENT_REPO_TOKEN || github.token }}
-      # A release must be built from published modules only: remove the replace
-      # line, and the client's checkout above, once the client is published.
+      # A release must be built from published modules only.
       - name: Refuse a replaced module
-        working-directory: terraform-provider-manageit
         run: |
           if grep -En '^[[:space:]]*replace([[:space:]]|\()' go.mod; then
             echo "go.mod still replaces a module" >&2
@@ -32,8 +23,8 @@ jobs:
           fi
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
-          go-version-file: terraform-provider-manageit/go.mod
-          cache-dependency-path: terraform-provider-manageit/go.sum
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
       - uses: crazy-max/ghaction-import-gpg@e89d40939c28e39f97cf32126055eeae86ba74ec # v6.3.0
         id: gpg
         with:
@@ -43,7 +34,6 @@ jobs:
         with:
           version: "~> v2"
           args: release --clean
-          workdir: terraform-provider-manageit
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GPG_FINGERPRINT: ${{ steps.gpg.outputs.fingerprint }}

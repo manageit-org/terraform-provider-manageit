@@ -17,20 +17,10 @@ jobs:
         cli: [terraform, tofu]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          path: terraform-provider-manageit
-      # go.mod points at ../manageit-cloud-go until the client is published.
-      # A private repository needs a token in CLIENT_REPO_TOKEN.
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          repository: manageit-org/manageit-cloud-go
-          ref: 28fe9c3a07635980f29ed23c102bb2e8caa2153d
-          path: manageit-cloud-go
-          token: ${{ secrets.CLIENT_REPO_TOKEN || github.token }}
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
-          go-version-file: terraform-provider-manageit/go.mod
-          cache-dependency-path: terraform-provider-manageit/go.sum
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
       - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3.1.2
         if: matrix.cli == 'terraform'
         with:
@@ -40,10 +30,8 @@ jobs:
         with:
           tofu_wrapper: false
       - name: Check formatting and vet
-        working-directory: terraform-provider-manageit
         run: |
           test -z "$(gofmt -l .)"
           go vet ./...
       - name: Test
-        working-directory: terraform-provider-manageit
         run: TF_ACC_TERRAFORM_PATH="$(command -v ${{ matrix.cli }})" go test -race -count=1 ./...

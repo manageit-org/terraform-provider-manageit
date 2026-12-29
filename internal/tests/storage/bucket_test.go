@@ -42,6 +42,26 @@ func TestBucketWithObjectsIsNotDeleted(t *testing.T) {
 	}
 }
 
+// The account takes one change at a time, and Terraform sends several at once.
+func TestBucketWaitsForABusyAccount(t *testing.T) {
+	f := fakeapi.New(t)
+	busy := func(method string) func() {
+		return func() {
+			for range 2 {
+				f.FailWithCode(method, "/buckets", 409, "storage_account_busy")
+			}
+		}
+	}
+	acctest.Run(t,
+		resource.TestStep{PreConfig: busy("POST"), Config: acctest.Config(f, `resource "manageit_bucket" "a" { name = "backups" }`)},
+		resource.TestStep{PreConfig: busy("PATCH"), Config: acctest.Config(f, "resource \"manageit_bucket\" \"a\" {\n name = \"backups\"\n visibility = \"public\"\n}")},
+		resource.TestStep{PreConfig: busy("DELETE"), Config: acctest.Config(f)},
+	)
+	if n := len(f.All("buckets")); n != 0 {
+		t.Fatalf("%d buckets left", n)
+	}
+}
+
 func TestBucketNeedsNoProject(t *testing.T) {
 	f := fakeapi.New(t)
 	config := fmt.Sprintf("provider \"manageit\" {\n token = %q\n base_url = %q\n}\n", fakeapi.Token, f.URL) +

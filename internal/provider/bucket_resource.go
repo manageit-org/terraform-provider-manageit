@@ -85,9 +85,13 @@ func (r *bucketResource) Create(ctx context.Context, req resource.CreateRequest,
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	bucket, err := r.d.client.Buckets.Create(ctx, manageit.BucketCreateRequest{
-		Name:       plan.Name.ValueString(),
-		Visibility: manageit.BucketVisibility(plan.Visibility.ValueString()),
+	var bucket *manageit.Bucket
+	err := r.d.retryStorageBusy(ctx, func() (err error) {
+		bucket, err = r.d.client.Buckets.Create(ctx, manageit.BucketCreateRequest{
+			Name:       plan.Name.ValueString(),
+			Visibility: manageit.BucketVisibility(plan.Visibility.ValueString()),
+		})
+		return err
 	})
 	if err != nil {
 		addError(&resp.Diagnostics, "Creating the bucket failed", err)
@@ -123,8 +127,11 @@ func (r *bucketResource) Update(ctx context.Context, req resource.UpdateRequest,
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	_, err := r.d.client.Buckets.Update(ctx, plan.ID.ValueString(),
-		manageit.BucketUpdateRequest{Visibility: manageit.BucketVisibility(plan.Visibility.ValueString())})
+	err := r.d.retryStorageBusy(ctx, func() error {
+		_, err := r.d.client.Buckets.Update(ctx, plan.ID.ValueString(),
+			manageit.BucketUpdateRequest{Visibility: manageit.BucketVisibility(plan.Visibility.ValueString())})
+		return err
+	})
 	if err != nil {
 		addError(&resp.Diagnostics, "Updating the bucket failed", err)
 		return
@@ -132,14 +139,15 @@ func (r *bucketResource) Update(ctx context.Context, req resource.UpdateRequest,
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
 
-// Delete does not retry: a conflict means the bucket still has objects.
+// Delete retries only while the account is busy: another conflict means the
+// bucket still has objects.
 func (r *bucketResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
 	var state bucketModel
 	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	err := r.d.client.Buckets.Delete(ctx, state.ID.ValueString())
+	err := r.d.retryStorageBusy(ctx, func() error { return r.d.client.Buckets.Delete(ctx, state.ID.ValueString()) })
 	if err == nil {
 		return
 	}

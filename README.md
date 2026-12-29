@@ -18,6 +18,9 @@ provider "manageit" {
 }
 ```
 
+New load balancers cannot be ordered yet: the API refuses them for now.
+Everything else works.
+
 Documentation is in [docs](docs): [access and passwords](docs/guides/access-and-passwords.md),
 [changes and data safety](docs/guides/changes-and-data-safety.md) and
 [installing from a mirror](docs/guides/installing-from-a-mirror.md).
@@ -35,8 +38,6 @@ Examples are in [examples](examples), among them a
 | `project` | `MANAGEIT_PROJECT` | Default project of resources |
 
 ## Development
-
-The API client is expected in `../manageit-cloud-go`.
 
     go build ./...
     go test ./...

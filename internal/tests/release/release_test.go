@@ -20,7 +20,6 @@ func workflow(t *testing.T, name string) string {
 var (
 	uses   = regexp.MustCompile(`(?m)uses:\s*(\S+)`)
 	pinned = regexp.MustCompile(`^[\w./-]+@[0-9a-f]{40}$`)
-	client = regexp.MustCompile(`(?m)repository: manageit-org/manageit-cloud-go\n(?:\s+\w[\w-]*:.*\n)*?\s+ref: [0-9a-f]{40}\b`)
 )
 
 // A tag can be moved to other code; a commit cannot.
@@ -31,9 +30,6 @@ func TestWorkflowsArePinned(t *testing.T) {
 			if !pinned.MatchString(match[1]) {
 				t.Errorf("%s: %s is not pinned to a commit", name, match[1])
 			}
-		}
-		if !client.MatchString(body) {
-			t.Errorf("%s: the client's ref is not pinned to a commit", name)
 		}
 	}
 }

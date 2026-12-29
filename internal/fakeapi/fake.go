@@ -74,6 +74,7 @@ type failure struct {
 	method, contains string
 	status           int
 	message          string
+	code             string
 }
 
 // New starts a fake with one project, "prj1".
@@ -107,7 +108,14 @@ func (f *Fake) Unlock() { f.mu.Unlock() }
 func (f *Fake) Fail(method, contains string, status int, message string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.failures = append(f.failures, &failure{method, contains, status, message})
+	f.failures = append(f.failures, &failure{method: method, contains: contains, status: status, message: message})
+}
+
+// FailWithCode is Fail with a machine-readable reason in the answer.
+func (f *Fake) FailWithCode(method, contains string, status int, code string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.failures = append(f.failures, &failure{method: method, contains: contains, status: status, message: "Refused.", code: code})
 }
 
 // Drop carries out the next request with the method and a path containing the
@@ -398,6 +406,9 @@ func (f *Fake) handle(r *http.Request, body Object) reply {
 	for i, failure := range f.failures {
 		if failure.method == r.Method && strings.Contains(path, failure.contains) {
 			f.failures = slices.Delete(f.failures, i, i+1)
+			if failure.code != "" {
+				return reply{failure.status, Object{"message": failure.message, "code": failure.code}}
+			}
 			return message(failure.status, failure.message)
 		}
 	}
